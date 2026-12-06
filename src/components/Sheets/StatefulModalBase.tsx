@@ -34,6 +34,7 @@ export const StatefulModalBase = ({
     onOpenChange,
     onClosePress,
     onBackPress,
+    headerActions,
     docker,
     children,
     resetFocus,
@@ -108,6 +109,7 @@ export const StatefulModalBase = ({
             closeRef={ sheetCloseRef }
             onClosePress={ onClosePress }
             onBackPress={ onBackPress }
+            actions={ headerActions }
           />
         </ThContainerHeader>
         <ThContainerBody

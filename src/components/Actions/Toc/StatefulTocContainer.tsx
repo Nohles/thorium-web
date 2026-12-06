@@ -25,6 +25,8 @@ import { isActiveElement } from "@/core/Helpers/focusUtilities";
 
 import { useTocContent } from "./useTocContent";
 import { TocContent } from "./TocContent";
+import { TocHeaderActions } from "./TocHeaderActions";
+import { useTocViewPreferences } from "./useTocViewPreferences";
 
 export const StatefulTocContainer = ({ triggerRef }: StatefulActionContainerProps) => {
   const { t } = useI18n();
@@ -50,8 +52,10 @@ export const StatefulTocContainer = ({ triggerRef }: StatefulActionContainerProp
     }
   }, [dispatch, profile]);
 
+  const [tocView, setTocView] = useTocViewPreferences();
+
   const { expandedKeys, setExpandedKeys, filterValue, setFilterValue, displayedTocTree, treeRef, searchInputRef } =
-    useTocContent({ isOpen: actionState?.isOpen ?? false, tocTree, tocEntry: tocEntryId });
+    useTocContent({ isOpen: actionState?.isOpen ?? false, tocTree, tocEntry: tocEntryId, sort: tocView.sort });
 
   const handleAction = (keys: Selection) => {
     if (keys === "all" || !keys || keys.size === 0) return;
@@ -112,6 +116,7 @@ export const StatefulTocContainer = ({ triggerRef }: StatefulActionContainerProp
         onClosePress: () => setOpen(false),
         docker: docking.getDocker(),
         resetFocus: tocEntryId,
+        headerActions: tocTree?.length ? <TocHeaderActions preferences={ tocView } onChange={ setTocView } /> : undefined,
         focusWithinRef: treeRef
       } }
     >
@@ -127,6 +132,7 @@ export const StatefulTocContainer = ({ triggerRef }: StatefulActionContainerProp
         isRTL={ isRTL }
         treeRef={ treeRef }
         searchInputRef={ searchInputRef }
+        preferences={ tocView }
       />
     </StatefulSheetWrapper>
   );

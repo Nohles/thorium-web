@@ -34,6 +34,7 @@ export const StatefulPopoverSheet = ({
     onOpenChange, 
     onClosePress,
     onBackPress,
+    headerActions,
     placement,
     docker,
     children,
@@ -115,6 +116,7 @@ export const StatefulPopoverSheet = ({
             closeRef={ popoverCloseRef }
             onClosePress={ onClosePress }
             onBackPress={ onBackPress }
+            actions={ headerActions }
           />
         </ThContainerHeader>
         <ThContainerBody

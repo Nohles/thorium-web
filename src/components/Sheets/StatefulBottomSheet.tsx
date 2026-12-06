@@ -47,6 +47,7 @@ export const StatefulBottomSheet = ({
   onOpenChange, 
   onClosePress,
   onBackPress,
+  headerActions,
     children,
   resetFocus,
   focusWithinRef,
@@ -338,6 +339,7 @@ export const StatefulBottomSheet = ({
             closeRef={ bottomSheetCloseRef }
             onClosePress={ onClosePress }
             onBackPress={ onBackPress }
+            actions={ headerActions }
             trailing="close"
           />
         </ThContainerHeader>

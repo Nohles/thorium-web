@@ -357,7 +357,27 @@
                 "description": "A table of contents was not provided by the author.",
                 "title": "No table of contents"
             },
-            "title": "Table of contents"
+            "title": "Table of contents",
+            "searchPlaceholder": "Chapter number, range, or title",
+            "matches_one": "{{count}} match of {{total}}",
+            "matches_other": "{{count}} matches of {{total}}",
+            "noMatch": {
+                "title": "No chapter “{{query}}”",
+                "description": "Try a number, a range like 90-100, or a word from the title."
+            },
+            "backToChapter": "Back to Ch. {{number}}",
+            "backToCurrent": "Back to current",
+            "position": "{{position}} of {{total}}",
+            "readEntry": "{{title}}, read",
+            "fastScroll": "Drag to scroll quickly",
+            "sort": {
+                "toAscending": "Sort first to last",
+                "toDescending": "Sort last to first"
+            },
+            "view": {
+                "grid": "Show as grid",
+                "list": "Show as list"
+            }
         },
         "dictionary": {
             "title": "Dictionary",

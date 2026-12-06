@@ -7,6 +7,8 @@ import { ThAudioActionKeys, ThSheetTypes } from "@/preferences/models";
 
 import { useTocContent } from "@/components/Actions/Toc/useTocContent";
 import { TocContent } from "@/components/Actions/Toc/TocContent";
+import { TocHeaderActions } from "@/components/Actions/Toc/TocHeaderActions";
+import { useTocViewPreferences } from "@/components/Actions/Toc/useTocViewPreferences";
 
 import { StatefulSheetWrapper } from "@/components/Sheets/StatefulSheetWrapper";
 import { StatefulActionContainerProps } from "../../../Actions/models/actions";
@@ -47,8 +49,10 @@ export const StatefulAudioTocContainer = ({ triggerRef }: StatefulActionContaine
     }
   }, [dispatch, profile]);
 
+  const [tocView, setTocView] = useTocViewPreferences();
+
   const { expandedKeys, setExpandedKeys, filterValue, setFilterValue, displayedTocTree, treeRef, searchInputRef } =
-    useTocContent({ isOpen, tocTree, tocEntry: tocEntryId });
+    useTocContent({ isOpen, tocTree, tocEntry: tocEntryId, sort: tocView.sort });
 
   useEffect(() => {
     if (isOpen) {
@@ -98,6 +102,7 @@ export const StatefulAudioTocContainer = ({ triggerRef }: StatefulActionContaine
         onClosePress: () => setOpen(false),
         docker: docking.getDocker(),
         resetFocus: tocEntryId,
+        headerActions: tocTree?.length ? <TocHeaderActions preferences={ tocView } onChange={ setTocView } /> : undefined,
         focusWithinRef: treeRef,
       } }
     >
@@ -113,6 +118,7 @@ export const StatefulAudioTocContainer = ({ triggerRef }: StatefulActionContaine
         isRTL={ isRTL }
         treeRef={ treeRef }
         searchInputRef={ searchInputRef }
+        preferences={ tocView }
       />
     </StatefulSheetWrapper>
   );
