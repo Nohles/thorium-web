@@ -126,6 +126,12 @@
   height: calc(var(--th-icon-size, 24px) * 5/6);
   margin-inline-end: calc(var(--th-layout-spacing) / 2);
   flex-shrink: 0;
+  /* Hosts without a button reset would draw a grey bevelled box with a black icon. */
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 .treeItem[data-href] {
@@ -323,6 +329,15 @@
   border-color: color-mix(in srgb, var(--th-theme-text) 40%, transparent);
   background: color-mix(in srgb, var(--th-theme-text) 14%, transparent);
   font-weight: 750;
+}
+
+/* Set on the sheet's scroller while the fast-scroll thumb is shown, so only one scrollbar is drawn. */
+.fastScrollHost {
+  scrollbar-width: none;
+}
+
+.fastScrollHost::-webkit-scrollbar {
+  display: none;
 }
 
 /* Fast-scroll thumb: a zero-height sticky dock keeps the track pinned to the visible part of the list. */
