@@ -2,7 +2,7 @@
 .wrapper {}
 
 .search {
-  margin-bottom: calc(var(--th-layout-spacing) * 1.25);
+  margin: 0;
   display: grid;
   grid-template-areas: "label label"
                        "input button";
@@ -82,10 +82,11 @@
 /* React Aria is providing a --tree-item-level as items are not nested */
 .treeItem {
   display: flex;
-  padding: calc(var(--th-layout-spacing) / 2);
+  align-items: center;
+  padding: calc(var(--th-layout-spacing) / 4) calc(var(--th-layout-spacing) / 2);
   padding-inline-start: calc(((var(--tree-item-level) - 1) * var(--th-layout-spacing)) + (var(--th-layout-spacing) / 2));
   border-radius: var(--th-layout-radius);
-  min-height: 40px;
+  min-height: 46px;
   border: 1px solid transparent;
   box-sizing: border-box;
   transition: background-color 150ms ease-out, border-color 150ms ease-out;
@@ -101,6 +102,7 @@
 
 .treeItemText {
   display: flex;
+  align-items: center;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -119,7 +121,7 @@
 }
 
 .treeItemButton {
-  align-self: flex-start;
+  align-self: center;
   width: calc(var(--th-icon-size, 24px) * 5/6);
   height: calc(var(--th-icon-size, 24px) * 5/6);
   margin-inline-end: calc(var(--th-layout-spacing) / 2);
@@ -175,6 +177,269 @@
 
 @media (prefers-reduced-motion: reduce) {
   .treeItemButton svg {
+    transition: none;
+  }
+}
+
+/* Search stays reachable while a long list scrolls; it sits under the sheet's sticky header. */
+.toolbar {
+  position: sticky;
+  top: var(--th-sheet-sticky-header, 0px);
+  z-index: 4;
+  margin-block: calc(var(--th-layout-spacing) * -0.5) calc(var(--th-layout-spacing) * 0.5);
+  padding-block: calc(var(--th-layout-spacing) * 0.5);
+  background: var(--toc-surface, var(--th-theme-background));
+}
+
+.matchCount {
+  margin-top: 6px;
+  padding-inline: 2px;
+  font-size: 0.8125rem;
+  color: var(--th-theme-subdue);
+  font-variant-numeric: tabular-nums;
+}
+
+.listArea {
+  position: relative;
+}
+
+.match {
+  background: color-mix(in srgb, var(--th-theme-primary, var(--th-theme-focus)) 32%, transparent);
+  color: inherit;
+  font-weight: 700;
+  border-radius: 3px;
+}
+
+.readMark {
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: calc(var(--th-layout-spacing) / 2);
+}
+
+.readMark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.readMarkDisc {
+  fill: color-mix(in srgb, var(--th-theme-primary, var(--th-theme-text)) 18%, transparent);
+}
+
+.readMarkTick {
+  fill: none;
+  stroke: var(--th-theme-primary, var(--th-theme-text));
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.noMatch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 34ch;
+  margin: 2rem auto;
+  text-align: center;
+  color: var(--th-theme-subdue);
+  line-height: 1.45;
+}
+
+.noMatch strong {
+  color: var(--th-theme-text);
+}
+
+/* Grid view */
+.grid {
+  padding-inline-end: 18px;
+}
+
+.gridHeading {
+  margin: 0;
+  padding: 12px 2px 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--th-theme-subdue);
+}
+
+.gridTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+}
+
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  height: 40px;
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: calc(var(--th-layout-radius) * 0.75);
+  border: 1px solid color-mix(in srgb, var(--th-theme-text) 12%, transparent);
+  background: color-mix(in srgb, var(--th-theme-text) 4%, transparent);
+  color: var(--th-theme-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.tile:hover {
+  background-color: var(--th-theme-hover);
+  color: var(--th-theme-onHover);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--th-theme-focus);
+  outline-offset: 1px;
+}
+
+.tile[data-read] {
+  color: var(--th-theme-subdue);
+}
+
+.tile[data-read]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 7px;
+  height: 4px;
+  border-inline-start: 1.5px solid var(--th-theme-primary, var(--th-theme-text));
+  border-bottom: 1.5px solid var(--th-theme-primary, var(--th-theme-text));
+  transform: rotate(-45deg);
+  opacity: 0.85;
+}
+
+.tile[data-current] {
+  border-color: color-mix(in srgb, var(--th-theme-text) 40%, transparent);
+  background: color-mix(in srgb, var(--th-theme-text) 14%, transparent);
+  font-weight: 750;
+}
+
+/* Fast-scroll thumb: a zero-height sticky dock keeps the track pinned to the visible part of the list. */
+.fastScrollDock {
+  position: sticky;
+  z-index: 3;
+  height: 0;
+  margin-inline-end: calc(var(--th-layout-spacing) * -1);
+}
+
+.fastScrollTrack {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: 26px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.fastScrollTrack[data-dragging] {
+  cursor: grabbing;
+}
+
+.fastScrollThumb {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 6px;
+  width: 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--th-theme-text) 38%, transparent);
+  transition: width 150ms ease-out, background-color 150ms ease-out, inset-inline-end 150ms ease-out;
+  will-change: transform;
+}
+
+.fastScrollTrack:hover .fastScrollThumb,
+.fastScrollTrack[data-dragging] .fastScrollThumb {
+  width: 10px;
+  inset-inline-end: 4px;
+  background: var(--th-theme-primary, var(--th-theme-text));
+}
+
+.fastScrollBubble {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 22px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 220px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--th-theme-text) 18%, transparent);
+  background: var(--toc-surface, var(--th-theme-background));
+  color: var(--th-theme-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.fastScrollBubble[data-shown] {
+  opacity: 1;
+}
+
+.fastScrollBubbleTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.fastScrollBubbleDetail {
+  font-size: 0.75rem;
+  color: var(--th-theme-subdue);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Back-to-current: a zero-height sticky dock at the bottom of the list. */
+.backDock {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.backButton {
+  position: absolute;
+  bottom: calc(var(--th-layout-spacing) * 0.75);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--th-theme-text);
+  color: var(--th-theme-background);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+  cursor: pointer;
+}
+
+.backButton:focus-visible {
+  outline: 2px solid var(--th-theme-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fastScrollThumb,
+  .fastScrollBubble,
+  .tile {
     transition: none;
   }
 }

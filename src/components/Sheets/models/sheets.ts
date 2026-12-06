@@ -16,6 +16,8 @@ export interface StatefulSheet {
   onOpenChange: (isOpen: boolean) => void;
   onClosePress: () => void;
   onBackPress?: () => void;
+  /** Extra buttons shown before the close or docking controls. */
+  headerActions?: ReactNode;
   docker?: ThDockingKeys[];
   children?: ReactNode;
   resetFocus?: unknown;

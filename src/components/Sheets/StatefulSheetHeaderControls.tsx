@@ -1,6 +1,6 @@
 "use client";
 
-import { RefObject } from "react";
+import { ReactNode, RefObject } from "react";
 
 import { ThDockingKeys, ThSheetHeaderVariant } from "@/preferences/models";
 import { ActionsStateKeys } from "@/lib/actionsReducer";
@@ -23,6 +23,7 @@ export const StatefulSheetHeaderControls = ({
   closeRef,
   onClosePress,
   onBackPress,
+  actions,
   trailing = "docker",
 }: {
   id: ActionsStateKeys;
@@ -32,6 +33,7 @@ export const StatefulSheetHeaderControls = ({
   closeRef: RefObject<HTMLButtonElement | null>;
   onClosePress: () => void;
   onBackPress?: () => void;
+  actions?: ReactNode;
   trailing?: "docker" | "close";
 }) => {
   const { t } = useI18n();
@@ -67,11 +69,12 @@ export const StatefulSheetHeaderControls = ({
       />
     );
 
-  if (showBack && showClose) {
+  if ((showBack && showClose) || actions) {
     return (
       <div className={sheetStyles.headerActions}>
+        {actions}
         {backButton}
-        {closeControl}
+        {showClose ? closeControl : null}
       </div>
     );
   }

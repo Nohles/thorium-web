@@ -31,6 +31,7 @@ export const StatefulDockedSheet = ({
     isOpen,
     onClosePress,
     onBackPress,
+    headerActions,
     docker, 
     flow,
     children,
@@ -107,6 +108,7 @@ export const StatefulDockedSheet = ({
             closeRef={ dockedSheetCloseRef }
             onClosePress={ onClosePress }
             onBackPress={ onBackPress }
+            actions={ headerActions }
           /> 
         </ThContainerHeader>
         <ThContainerBody 

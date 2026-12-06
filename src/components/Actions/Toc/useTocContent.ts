@@ -1,33 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Key, useFilter } from "react-aria-components";
+import { Key } from "react-aria-components";
 
 import { TocItem } from "@/helpers/buildTocTree";
+import { searchTocTree, sortTocTree, TocSortOrder } from "@/helpers/tocNavigator";
 
 interface UseTocContentOptions {
   isOpen: boolean;
   tocTree: TocItem[] | undefined;
   tocEntry: string | undefined;
+  sort?: TocSortOrder;
 }
 
-function filterTocTree(
-  items: TocItem[],
-  query: string,
-  contains: (string: string, substring: string) => boolean
-): TocItem[] {
-  if (!query) return items;
-  const recursiveFilter = (items: TocItem[]): TocItem[] =>
-    items.reduce((acc: TocItem[], item: TocItem) => {
-      if (item.title && contains(item.title, query)) acc.push({ ...item, children: undefined });
-      if (item.children) acc.push(...recursiveFilter(item.children));
-      return acc;
-    }, []);
-  return recursiveFilter(items);
-}
-
-export function useTocContent({ isOpen, tocTree, tocEntry }: UseTocContentOptions) {
+export function useTocContent({ isOpen, tocTree, tocEntry, sort = "asc" }: UseTocContentOptions) {
   const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(new Set());
   const [filterValue, setFilterValue] = useState("");
   const treeRef = useRef<HTMLDivElement>(null);
@@ -35,8 +22,6 @@ export function useTocContent({ isOpen, tocTree, tocEntry }: UseTocContentOption
   /** Latest tree for expand-parents logic; avoids effect re-running on referentially unstable `tocTree` from Redux. */
   const tocTreeRef = useRef(tocTree);
   tocTreeRef.current = tocTree;
-
-  const { contains } = useFilter({ sensitivity: "base" });
 
   // Reset filter when closed
   useEffect(() => {
@@ -84,7 +69,11 @@ export function useTocContent({ isOpen, tocTree, tocEntry }: UseTocContentOption
     });
   }, [isOpen, tocEntry]);
 
-  const displayedTocTree = filterTocTree(tocTree || [], filterValue, contains);
+  // A search lists matching entries flat and ranked (see searchTocTree); otherwise the tree in the chosen order.
+  const displayedTocTree = useMemo(
+    () => filterValue.trim() ? searchTocTree(tocTree || [], filterValue, sort) : sortTocTree(tocTree || [], sort),
+    [tocTree, filterValue, sort]
+  );
 
   return { expandedKeys, setExpandedKeys, filterValue, setFilterValue, displayedTocTree, treeRef, searchInputRef };
 }
