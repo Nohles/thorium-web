@@ -162,6 +162,15 @@ export const TocFastScroll = ({ listRef, labelAt, onScroll, ariaLabel, layoutKey
     };
   }, [measure, paint, updateBubble, flash, listRef, layoutKey]);
 
+  // The thumb stands in for the scroller's own scrollbar. Leaving both draws two bars, and an
+  // overlay scrollbar sits on top of the track and takes its hover and drag.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!metrics.visible || !scroller) return;
+    scroller.classList.add(tocStyles.fastScrollHost);
+    return () => scroller.classList.remove(tocStyles.fastScrollHost);
+  }, [metrics.visible, layoutKey]);
+
   useEffect(() => { paint(); }, [paint, metrics]);
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
