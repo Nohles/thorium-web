@@ -923,3 +923,55 @@
     transition: none;
   }
 }
+
+/* App defaults: reset / make default */
+
+.defaultsSection {
+  display: grid;
+  gap: calc(var(--th-layout-spacing) / 2);
+  margin-block-start: var(--th-layout-spacing);
+  padding-block-start: var(--th-layout-spacing);
+  border-block-start: 1px solid color-mix(in srgb, var(--th-theme-text) 12%, transparent);
+  color: var(--th-theme-text);
+}
+
+.defaultsStatus {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--th-theme-subdue);
+}
+
+.defaultsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--th-layout-spacing) / 2);
+}
+
+.defaultsButton {
+  flex: 1 1 auto;
+  padding: 0.55rem 0.75rem;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--th-theme-text);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--th-theme-text) 22%, transparent);
+  border-radius: calc(var(--th-layout-radius) / 1.5);
+  cursor: pointer;
+}
+
+.defaultsButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--th-theme-text) 6%, transparent);
+}
+
+.defaultsButton:focus-visible {
+  outline: 2px solid var(--th-theme-focus);
+  outline-offset: 2px;
+}
+
+.defaultsButton:disabled {
+  cursor: default;
+  opacity: 0.45;
+}

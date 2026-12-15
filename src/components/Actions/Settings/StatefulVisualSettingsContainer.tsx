@@ -21,6 +21,7 @@ import {
 import { StatefulActionContainerProps } from "../models/actions";
 
 import { StatefulSettingsWrapper } from "./StatefulSettingsWrapper";
+import { StatefulSettingsDefaults } from "./StatefulSettingsDefaults";
 import { StatefulSpacingGroupContainer } from "../../Settings/Spacing/StatefulSpacingGroup";
 import { StatefulTextGroupContainer } from "../../Settings/Text/StatefulTextGroup";
 import { StatefulCustomTheme } from "../../Settings/StatefulTheme";
@@ -162,6 +163,7 @@ export const StatefulVisualSettingsContainer = ({
                 })
               : <></>
             }
+            <StatefulSettingsDefaults />
           </>
         );
     }

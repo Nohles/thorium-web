@@ -54,6 +54,27 @@ export type ReaderHeaderActionItem = {
   collapsePriority?: number;
 };
 
+/**
+ * Application-owned actions that tie the reader's settings to the app's
+ * defaults, shown at the bottom of the settings panel (visual and audio).
+ */
+export type ReaderSettingsDefaults = {
+  /** A short line above the buttons, e.g. "Text size differs from your defaults". */
+  status?: string;
+  /** Returns this item to the defaults. The button is hidden when omitted. */
+  onReset?: () => void;
+  /** Defaults to "Reset to my defaults". */
+  resetLabel?: string;
+  /** Disables the reset button, e.g. when nothing differs. */
+  canReset?: boolean;
+  /** Saves this item's settings as the defaults. The button is hidden when omitted. */
+  onMakeDefault?: () => void;
+  /** Defaults to "Make these my defaults". */
+  makeDefaultLabel?: string;
+  /** Disables the make-default button, e.g. when nothing differs. */
+  canMakeDefault?: boolean;
+};
+
 export interface ReaderNavigation {
   /** Href for the media item page (e.g. One Piece details). */
   publicationHref?: string;
@@ -82,6 +103,8 @@ export interface ReaderNavigation {
    * reading past the current source's end.
    */
   continueElsewhere?: ComicContinueElsewhereAction;
+  /** Reset and make-default actions shown at the bottom of the settings panel. */
+  settingsDefaults?: ReaderSettingsDefaults;
 }
 
 const ReaderNavigationContext = createContext<ReaderNavigation>({});
