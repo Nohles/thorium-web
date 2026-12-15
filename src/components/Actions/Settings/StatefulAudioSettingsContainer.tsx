@@ -7,6 +7,7 @@ import { ThActionsKeys, ThSheetHeaderVariant } from "@/preferences/models";
 import { StatefulActionContainerProps } from "../models/actions";
 
 import { StatefulSettingsWrapper } from "./StatefulSettingsWrapper";
+import { StatefulSettingsDefaults } from "./StatefulSettingsDefaults";
 
 import { usePlugins } from "@/components/Plugins/PluginProvider";
 import { useI18n } from "@/i18n/useI18n";
@@ -50,6 +51,7 @@ export const StatefulAudioSettingsContainer = ({
           })
         : null
       }
+      <StatefulSettingsDefaults />
     </StatefulSettingsWrapper>
   );
 };
