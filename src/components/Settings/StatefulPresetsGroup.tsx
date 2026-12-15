@@ -23,13 +23,19 @@ export const StatefulPresetsGroup = ({
   const numberFormatter = useNumberFormatter(formatOptions);
   const resolvedFormatValue = formatValue ?? (formatOptions ? (v: number) => numberFormatter.format(v) : String);
 
-  const items = presets.map((p) => ({
+  // A value set elsewhere may not be a preset: offer it too, so the group
+  // always shows what is in use.
+  const options = value === undefined || presets.includes(value)
+    ? presets
+    : [...presets, value].sort((a, b) => a - b);
+
+  const items = options.map((p) => ({
     id: String(p),
     value: String(p),
     label: resolvedFormatValue(p),
   }));
 
-  const radioValue = value !== undefined && presets.includes(value) ? String(value) : "";
+  const radioValue = value !== undefined ? String(value) : "";
 
   const handleChange = (v: string) => {
     onChange?.(parseFloat(v));
