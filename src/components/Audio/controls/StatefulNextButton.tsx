@@ -17,7 +17,7 @@ export const StatefulNextButton = ({ isDisabled }: { isDisabled?: boolean }) => 
   const { t } = useI18n();
   const { preferences } = useAudioPreferences();
   const { goForward, goLink } = useNavigator().media;
-  const atEnd = useAppSelector(state => state.publication.atPublicationEnd);
+  const hasTrack = useAppSelector(state => state.publication.hasNextTrack);
   const nextTimelineItem = useAppSelector(state => state.publication.adjacentTimelineItems.next);
   const { next: nextTocItem } = useAdjacentTocItems();
 
@@ -38,7 +38,7 @@ export const StatefulNextButton = ({ isDisabled }: { isDisabled?: boolean }) => 
   return (
     <StatefulActionIcon
       onPress={ handlePress }
-      isDisabled={ isDisabled || ((isTimeline || isToc) ? !nextItem : atEnd) }
+      isDisabled={ isDisabled || ((isTimeline || isToc) ? !nextItem : !hasTrack) }
       aria-label={ label }
       tooltipLabel={ label }
       className={ audioStyles.audioNextButton }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@readium/shared";
 import {   
   Manifest, 
@@ -14,6 +14,7 @@ import {
 } from "@readium/shared";
 import { useAppDispatch } from "@/lib/hooks";
 import {
+  resetPublication,
   setRTL,
   setFXL,
   setScriptMode,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/publicationReducer";
 import { getScriptMode } from "@readium/navigator";
 import { setReaderProfile, ReaderProfile } from "@/lib/readerReducer";
-import { serializePositions } from "@/helpers/serializePositions";
+import { serializePositions, type SerializedLocator } from "@/helpers/serializePositions";
 import { ErrorHandler, ProcessedError } from "@/helpers/errorHandler";
 
 export interface UsePublicationOptions {
@@ -121,168 +122,85 @@ const assertLocalAudioLinksArePlayable = (manifest: Manifest, manifestUrl: strin
   }
 };
 
-export const usePublication = ({
-  url,
-  onError = () => {},
-  fetcher: customFetcher
-}: UsePublicationOptions): UsePublicationReturn => {
+const loading: UsePublicationReturn = {
+  isLoading: true, error: null, publication: null, manifest: null,
+  selfLink: null, localDataKey: null, profile: null,
+  isRTL: false, isFXL: false, hasDisplayTransformability: false,
+};
+
+export const usePublication = ({ url, onError, fetcher }: UsePublicationOptions): UsePublicationReturn => {
   const dispatch = useAppDispatch();
-
-  // Basic states
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<ProcessedError | null>(null);
-  const [manifest, setManifest] = useState<object | null>(null);
-  const [selfLink, setSelfLink] = useState<string | null>(null);
-  const [localDataKey, setLocalDataKey] = useState<string | null>(null);
-
-  // Publication states
-  const [publication, setPublication] = useState<Publication | null>(null);
-  const [profile, setProfile] = useState<ReaderProfile | null>(null);
-
-  // Metadata states
-  const [isRTL, setIsRTL] = useState(false);
-  const [isFXL, setIsFXL] = useState(false);
-  const [hasDisplayTransformability, setHasDisplayTransformabilityState] = useState(false);
-
-  const handleManifestError = (error: unknown, context: string) => {
-    console.error(`${ context }:`, error);
-    const processedError = ErrorHandler.process(error, context);
-    onError(processedError);
-    setError(processedError);
-    setIsLoading(false);
-  };
-
-  // Basic URL validation and loading
+  const [result, setResult] = useState<{ url: string; value: UsePublicationReturn }>();
+  const options = useRef({ onError, fetcher });
   useEffect(() => {
-    if (!url) {
-      const validationError = ErrorHandler.process(new Error('Manifest URL is required'), 'Validation');
-      setError(validationError);
-      setIsLoading(false);
-      return;
-    }
+    options.current = { onError, fetcher };
+  }, [onError, fetcher]);
 
-    setIsLoading(true);
-    setError(null);
-    
-    // Decode URL if needed
-    const decodedUrl = decodeURIComponent(url);
-    
-    const manifestLink = new Link({ href: decodedUrl });
-    const fetcher = customFetcher || new HttpFetcher(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    setResult(undefined);
+    dispatch(resetPublication());
+    dispatch(setReaderProfile(undefined));
 
-    try {
-      const fetched = fetcher.get(manifestLink);
-      
-      // Get self-link first
-      fetched.link().then(async (link) => {
-        try {
-          const selfHref = link.toURL(decodedUrl);
-          setSelfLink(selfHref || null);
-          if (selfHref) {
-            setLocalDataKey(`${ selfHref }-current-location`);
-            
-            // Create fetcher with selfHref for proper URL resolution
-            const manifestFetcher = customFetcher || new HttpFetcher(undefined, selfHref);
-            
-            // Fetch manifest with proper fetcher
-            const manifestFetched = manifestFetcher.get(manifestLink);
-            const manifestData = await manifestFetched.readAsJSON();
-            
-            setManifest(manifestData as object);
-            
-            // Create publication
-            const manifestObj = Manifest.deserialize(manifestData)!;
-            manifestObj.setSelfLink(selfHref);
+    const load = async () => {
+      try {
+        if (!url) throw new Error("Manifest URL is required");
+        const decodedUrl = decodeURIComponent(url);
+        const link = new Link({ href: decodedUrl });
+        const provided = options.current.fetcher;
+        const self = await (provided ?? new HttpFetcher(undefined)).get(link).link();
+        if (cancelled) return;
+        const selfLink = self.toURL(decodedUrl);
+        if (!selfLink) throw new Error("Manifest URL could not be resolved");
 
-            // Detect profile from parsed manifest
-            const detectedProfile = detectProfile(manifestObj);
-            if (detectedProfile === "audio") {
-              assertLocalAudioLinksArePlayable(manifestObj, selfHref);
-            }
-
-            setProfile(detectedProfile);
-            dispatch(setReaderProfile(detectedProfile));
-
-            const pub = new Publication({
-              manifest: manifestObj,
-              fetcher: manifestFetcher
-            });
-            
-            // For EPUB, fetch positions before mounting reader
-            if (detectedProfile === "epub") {
-              try {
-                const rawPositions = await pub.positionsFromManifest();
-                const positionsList = serializePositions(rawPositions);
-                dispatch(setPositionsList(positionsList ?? []));
-              } catch (error) {
-                console.error("Failed to fetch positions:", error);
-                dispatch(setPositionsList([]));
-              }
-            }
-
-            setPublication(pub);
-            setIsLoading(false);
+        const manifestFetcher = provided ?? new HttpFetcher(undefined, selfLink);
+        const data = await manifestFetcher.get(link).readAsJSON();
+        if (cancelled) return;
+        const manifest = Manifest.deserialize(data);
+        if (!manifest) throw new Error("Invalid manifest");
+        manifest.setSelfLink(selfLink);
+        const profile = detectProfile(manifest);
+        if (profile === "audio") assertLocalAudioLinksArePlayable(manifest, selfLink);
+        const publication = new Publication({ manifest, fetcher: manifestFetcher });
+        let positions: SerializedLocator[] = [];
+        if (profile === "epub") {
+          try {
+            positions = serializePositions(await publication.positionsFromManifest()) ?? [];
+          } catch (error) {
+            if (!cancelled) console.error("Failed to fetch positions:", error);
           }
-        } catch (error: unknown) {
-          handleManifestError(error, "Error loading manifest");
+          if (cancelled) return;
         }
-      });
-    } catch (error: unknown) {
-      handleManifestError(error, "Error loading manifest");
-    }
-  }, [url, customFetcher, dispatch]);
 
-  // Process publication metadata when publication is ready
-  useEffect(() => {
-    if (!publication) return;
+        // Readers consume the profile, layout and positions on their first render.
+        const { metadata } = publication;
+        const isRTL = metadata.effectiveReadingProgression === ReadingProgression.rtl;
+        const isFXL = profile === "comic" || (profile === "epub" && metadata.effectiveLayout === Layout.fixed);
+        const hasDisplayTransformability = metadata.accessibility?.feature?.some(
+          feature => feature?.value === Feature.DISPLAY_TRANSFORMABILITY.value
+        ) ?? false;
+        dispatch(setReaderProfile(profile));
+        dispatch(setScriptMode(getScriptMode(metadata)));
+        dispatch(setRTL(isRTL));
+        dispatch(setFXL(isFXL));
+        dispatch(setHasDisplayTransformability(hasDisplayTransformability));
+        dispatch(setPositionsList(positions));
+        setResult({ url, value: {
+          isLoading: false, error: null, publication, manifest: data as object,
+          selfLink, localDataKey: selfLink + "-current-location", profile,
+          isRTL, isFXL, hasDisplayTransformability,
+        } });
+      } catch (cause) {
+        if (cancelled) return;
+        const error = ErrorHandler.process(cause, url ? "Error loading manifest" : "Validation");
+        setResult({ url, value: { ...loading, isLoading: false, error } });
+        options.current.onError?.(error);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [url, dispatch]);
 
-    // Script mode and RTL detection
-    const mode = getScriptMode(publication.metadata);
-    dispatch(setScriptMode(mode));
-    const rtl = publication.metadata.effectiveReadingProgression === ReadingProgression.rtl;
-    setIsRTL(rtl);
-    dispatch(setRTL(rtl));
-
-    // FXL detection
-    // - epub: detect from metadata
-    // - comic (DIVINA): treat as fixed layout for theming + UI behavior parity
-    if (profile === "epub") {
-      const fxl = publication.metadata.effectiveLayout === Layout.fixed;
-      setIsFXL(fxl);
-      dispatch(setFXL(fxl));
-    } else if (profile === "comic") {
-      setIsFXL(true);
-      dispatch(setFXL(true));
-    }
-
-    // Display transformability
-    const displayTransformability = publication.metadata.accessibility?.feature?.some(
-      feature => feature && feature.value === Feature.DISPLAY_TRANSFORMABILITY.value
-    ) || false;
-    setHasDisplayTransformabilityState(displayTransformability);
-    dispatch(setHasDisplayTransformability(displayTransformability));
-
-    // EPUB positions were loaded before setPublication above. Reloading them
-    // here duplicates the request, parsing and the large Redux update.
-  }, [publication, profile, dispatch]);
-
-  // Call onError callback when error changes
-  useEffect(() => {
-    if (error) {
-      onError(error);
-    }
-  }, [error, onError]);
-
-  return {
-    isLoading,
-    error,
-    publication,
-    manifest,
-    selfLink,
-    localDataKey,
-    profile,
-    isRTL,
-    isFXL,
-    hasDisplayTransformability
-  };
+  // A URL change must hide the previous reader even before effects run.
+  return result?.url === url ? result.value : loading;
 };

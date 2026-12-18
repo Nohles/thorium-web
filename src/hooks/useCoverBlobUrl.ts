@@ -1,47 +1,35 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { proxyUrl } from "@/helpers/proxyUrl";
 
-export const useCoverBlobUrl = (coverUrl: string | undefined): { coverBlobUrl: string | undefined; coverReady: boolean } => {
-  const [coverBlobUrl, setCoverBlobUrl] = useState<string | undefined>(undefined);
-  const [coverFailed, setCoverFailed] = useState(false);
-  const revokeRef = useRef<(() => void) | undefined>(undefined);
+export const useCoverBlobUrl = (coverUrl: string | undefined) => {
+  const [result, setResult] = useState<{ url: string; blob?: string }>();
 
   useEffect(() => {
-    revokeRef.current?.();
-    revokeRef.current = undefined;
-    setCoverBlobUrl(undefined);
-    setCoverFailed(false);
-
+    setResult(undefined);
     if (!coverUrl) return;
-
-    const controller = new AbortController();
-    const fetched = proxyUrl(coverUrl) ?? coverUrl;
-    let objectUrl: string | undefined;
-    fetch(fetched, { signal: controller.signal })
-      .then(r => {
-        if (!r.ok) {
-          throw new Error(`Failed to fetch cover: ${ r.status }`);
-        }
-        return r.blob();
+    // Aborting a cover fetch on unmount can break a subsequent request for
+    // the same URL in Chromium. Discard late results without creating blobs.
+    let cancelled = false;
+    let blobUrl: string | undefined;
+    void fetch(proxyUrl(coverUrl) ?? coverUrl)
+      .then(response => {
+        if (!response.ok) throw new Error("Cover request failed: " + response.status);
+        return response.blob();
       })
       .then(blob => {
-        objectUrl = URL.createObjectURL(blob);
-        revokeRef.current = () => URL.revokeObjectURL(objectUrl!);
-        setCoverBlobUrl(objectUrl);
+        if (cancelled) return;
+        blobUrl = URL.createObjectURL(blob);
+        setResult({ url: coverUrl, blob: blobUrl });
       })
-      .catch((err) => {
-        if (err.name === "AbortError") return;
-        setCoverFailed(true);
+      .catch(() => {
+        if (!cancelled) setResult({ url: coverUrl });
       });
     return () => {
-      controller.abort();
-      revokeRef.current?.();
-      revokeRef.current = undefined;
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [coverUrl]);
 
-  return {
-    coverBlobUrl,
-    coverReady: !coverUrl || !!coverBlobUrl || coverFailed,
-  };
+  const current = result?.url === coverUrl ? result : undefined;
+  return { coverBlobUrl: current?.blob, coverReady: !coverUrl || !!current };
 };

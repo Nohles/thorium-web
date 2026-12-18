@@ -18,6 +18,8 @@ export interface PublicationReducerState {
   scriptMode: ScriptMode;
   hasDisplayTransformability: boolean;
   positionsList: SerializedLocator[],
+  hasPreviousTrack: boolean;
+  hasNextTrack: boolean;
   atPublicationStart: boolean;
   atPublicationEnd: boolean;
   progress?: Progress;
@@ -39,6 +41,8 @@ const initialState: PublicationReducerState = {
   scriptMode: "ltr",
   hasDisplayTransformability: false,
   positionsList: [],
+  hasPreviousTrack: false,
+  hasNextTrack: false,
   atPublicationStart: false,
   atPublicationEnd: false,
   progress: undefined,
@@ -51,6 +55,7 @@ export const publicationSlice = createSlice({
   name: "publication",
   initialState,
   reducers: {
+    resetPublication: () => initialState,
     setFontLanguage: (state, action) => {
       state.fontLanguage = action.payload
     },
@@ -68,6 +73,14 @@ export const publicationSlice = createSlice({
     },
     setPositionsList: (state, action) => {
       state.positionsList = action.payload
+    },
+    setAudioBoundaries: (state, { payload }: { payload: {
+      previous: boolean; next: boolean; trackStart: boolean; trackEnd: boolean;
+    } }) => {
+      state.hasPreviousTrack = payload.previous;
+      state.hasNextTrack = payload.next;
+      state.atPublicationStart = !payload.previous && payload.trackStart;
+      state.atPublicationEnd = !payload.next && payload.trackEnd;
     },
     setPublicationStart: (state, action) => {
       state.atPublicationStart = action.payload
@@ -95,12 +108,14 @@ export const publicationSlice = createSlice({
 
 // Action creators are generated for each case reducer function
 export const {
+  resetPublication,
   setFontLanguage,
   setFXL,
   setRTL,
   setScriptMode,
   setHasDisplayTransformability,
   setPositionsList,
+  setAudioBoundaries,
   setPublicationStart,
   setPublicationEnd,
   setProgress,

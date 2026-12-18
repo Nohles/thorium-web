@@ -17,7 +17,7 @@ export const StatefulPreviousButton = ({ isDisabled }: { isDisabled?: boolean })
   const { t } = useI18n();
   const { preferences } = useAudioPreferences();
   const { goBackward, goLink } = useNavigator().media;
-  const atStart = useAppSelector(state => state.publication.atPublicationStart);
+  const hasTrack = useAppSelector(state => state.publication.hasPreviousTrack);
   const previousTimelineItem = useAppSelector(state => state.publication.adjacentTimelineItems.previous);
   const { previous: previousTocItem } = useAdjacentTocItems();
 
@@ -38,7 +38,7 @@ export const StatefulPreviousButton = ({ isDisabled }: { isDisabled?: boolean })
   return (
     <StatefulActionIcon
       onPress={ handlePress }
-      isDisabled={ isDisabled || ((isTimeline || isToc) ? !previousItem : atStart) }
+      isDisabled={ isDisabled || ((isTimeline || isToc) ? !previousItem : !hasTrack) }
       aria-label={ label }
       tooltipLabel={ label }
       className={ audioStyles.audioPreviousButton }
