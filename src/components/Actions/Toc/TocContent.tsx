@@ -158,6 +158,14 @@ export const TocContent = ({
   estimatedRowHeightRef.current = estimatedRowHeight;
   const layoutOptions = useMemo(() => ({ estimatedRowHeight }), [estimatedRowHeight]);
 
+  // A deep chapter can leave the virtualized list at the end of a new search,
+  // with the highest ranked matches outside the rendered window.
+  useLayoutEffect(() => {
+    if (!filterValue) return;
+    const scroller = findScroller(listRef.current);
+    if (scroller) scroller.scrollTop = 0;
+  }, [filterValue]);
+
   // Center the current entry when the TOC opens. Rows outside the rendered window can't be
   // relied on: React Aria keeps the selected row mounted but draws it at a stale position
   // until it is in view, so the sheet's focus and scrollIntoView logic sends the list to the
@@ -166,8 +174,8 @@ export const TocContent = ({
   // where the layout says. Re-runs when parents expand since that changes the layout.
   const pendingScrollRef = useRef(false);
   useEffect(() => {
-    pendingScrollRef.current = true;
-  }, [tocEntry]);
+    pendingScrollRef.current = !filterValue;
+  }, [tocEntry, filterValue]);
 
   useEffect(() => {
     if (grid || !tocEntry || filterValue || !pendingScrollRef.current) return;

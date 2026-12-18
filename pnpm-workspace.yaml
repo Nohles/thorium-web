@@ -6,14 +6,14 @@ ignoreScripts: true
 # All Readium consumers must share the patched model classes, including
 # upstream packages whose dependency still pins the original stable version.
 overrides:
-  "@readium/shared": "2.8.0-nohles.1"
+  "@readium/shared": "2.11.0-nohles.1"
 
 manage-package-manager-versions: true
 
 minimumReleaseAge: 4320 # 3 days
 minimumReleaseAgeExclude:
   - "@readium/*"
-  # Reviewed local fork, qualified with the matching 2.14 dependency set.
+  # Reviewed local fork, qualified with the matching 2.19 dependency set.
   - "@nohles/readium-navigator"
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
