@@ -33,3 +33,13 @@ test("a failed initialization can be retried", async () => {
         expect(init).toHaveBeenCalledTimes(2);
     } finally { init.mockRestore(); i18n.isInitialized = wasInitialized; }
 });
+
+import { matchLocale } from "./supported-locales";
+
+test("regional preferences use the actual installed locale, including host overrides", () => {
+    expect(matchLocale("en-GB")).toBe("en");
+    expect(matchLocale("pt-BR")).toBe("pt");
+    expect(matchLocale("pt_pt", ["pt-BR", "pt-PT"])).toBe("pt-PT");
+    expect(matchLocale("pt", ["pt-BR", "pt-PT"])).toBe("pt-BR");
+    expect(matchLocale("zz-ZZ")).toBeUndefined();
+});

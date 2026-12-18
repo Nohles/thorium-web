@@ -43,8 +43,7 @@ import {
 import { toggleActionOpen, dockAction } from "@/lib/actionsReducer";
 import { ThDockingKeys } from "@/preferences/models";
 import {
-  setPublicationStart,
-  setPublicationEnd,
+  setAudioBoundaries,
 } from "@/lib/publicationReducer";
 import { useTocTreeBuilder } from "@/core/Hooks/useTocTreeBuilder";
 import { useTimelineAdjacency } from "@/core/Hooks/useTimelineAdjacency";
@@ -141,7 +140,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
   const getFocusedDockableKey = useFocusedDockableKey();
 
   const audioNavigator = useAudioNavigator();
-  const { canGoBackward, canGoForward, submitPreferences, pause, isPlaying, timeline: getNavigatorTimeline } = audioNavigator;
+  const { canGoBackward, canGoForward, isTrackStart, isTrackEnd, submitPreferences, pause, isPlaying, timeline: getNavigatorTimeline } = audioNavigator;
 
   const { setLocalData, getLocalData } = usePositionStorage(localDataKey, positionStorage);
 
@@ -209,17 +208,11 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
     positionChanged: (locator) => {
       setLocalData(locator);
 
-      if (canGoBackward()) {
-        dispatch(setPublicationStart(false));
-      } else {
-        dispatch(setPublicationStart(true));
-      }
-
-      if (canGoForward()) {
-        dispatch(setPublicationEnd(false));
-      } else {
-        dispatch(setPublicationEnd(true));
-      }
+      // A single M4B has no adjacent tracks even halfway through playback.
+      dispatch(setAudioBoundaries({
+        previous: canGoBackward(), next: canGoForward(),
+        trackStart: isTrackStart(), trackEnd: isTrackEnd(),
+      }));
     },
     trackLoaded: () => {
       dispatch(setTrackReady(true));
@@ -286,7 +279,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
       }
     },
     contextMenu: (_data: ContextMenuEvent) => {}
-  }), [setLocalData, canGoBackward, canGoForward, isPlaying, dispatch, cache, submitPreferences, getNavigatorTimeline, handleTimelineNavigation, clearCurrentTocEntry, clearAdjacentItems, handleSleepTimerEndOfFragment, handleContinuousPlay, profile, getFocusedDockableKey]);
+  }), [setLocalData, canGoBackward, canGoForward, isTrackStart, isTrackEnd, isPlaying, dispatch, cache, submitPreferences, getNavigatorTimeline, handleTimelineNavigation, clearCurrentTocEntry, clearAdjacentItems, handleSleepTimerEndOfFragment, handleContinuousPlay, profile, getFocusedDockableKey]);
 
   // getLocalData() returns a plain JSON.parse()'d object on cold load (not yet a real
   // Locator instance) — the navigator calls Timeline.locate() on this at startup, which

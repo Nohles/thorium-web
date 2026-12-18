@@ -14,3 +14,12 @@ export type SupportedLocale = typeof supportedLocales[number];
 export function isSupportedLocale(locale: string): locale is SupportedLocale {
   return supportedLocales.includes(locale as SupportedLocale);
 }
+
+
+export function matchLocale(tag: string, locales: readonly string[] = supportedLocales) {
+  const normalized = tag.replace(/_/g, "-").toLowerCase();
+  const base = normalized.split("-")[0];
+  return locales.find(locale => locale.toLowerCase() === normalized)
+    ?? locales.find(locale => locale.toLowerCase() === base)
+    ?? locales.find(locale => locale.toLowerCase().startsWith(base + "-"));
+}
