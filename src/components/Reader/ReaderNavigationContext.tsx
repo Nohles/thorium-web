@@ -97,6 +97,11 @@ export type ReaderSearch = {
   controlsPlacement?: (locator: Locator) => "top" | "bottom";
 };
 
+export type ComicPageNavigation = (
+  matches: (href: string) => boolean,
+  matchesChapter?: (manifestUrl: string) => boolean,
+) => boolean | Promise<boolean>;
+
 export interface ReaderNavigation {
   /** Replaces the publication's own search service. */
   search?: ReaderSearch;
@@ -104,8 +109,13 @@ export interface ReaderNavigation {
   extraSettings?: ReactNode;
   /** The layer shares the decoded page's positioning and scrolling container. */
   comicPageLayer?: ComponentType<{ image: HTMLImageElement }>;
-  /** Select a loaded chapter member in the current reading mode. */
-  comicPageNavigation?: { current: ((matches: (href: string) => boolean) => boolean) | null };
+  /**
+   * Opens the first page that matches in the current reading mode. Pages of
+   * chapters that are not loaded yet are only found with `matchesChapter`,
+   * which picks the chapter to load by its manifest URL; the result is then a
+   * promise.
+   */
+  comicPageNavigation?: { current: ComicPageNavigation | null };
   /** Href for the media item page (e.g. One Piece details). */
   publicationHref?: string;
   /** Href for the app home / root route. */

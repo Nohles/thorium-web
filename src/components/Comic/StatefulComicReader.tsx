@@ -831,18 +831,54 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
     });
   }, [archiveChapters, backStep, comicNavigator, isArchiveSeries, loadChapter, publication, allPages, cursorIndex, setCursorIndex, step]);
 
+  // A page waiting for its chapter. It opens once the chapter's pages are laid out.
+  const awaitedPageRef = useRef<{
+    chapterIndex: number;
+    matches: (href: string) => boolean;
+    settle: (opened: boolean) => void;
+  } | null>(null);
+
   useLayoutEffect(() => {
     if (!comicPageNavigation) return;
-    comicPageNavigation.current = (matches) => {
-      const page = allPages.find(p => matches(p.href));
+    const open = (matches: (href: string) => boolean) => {
+      const page = allPages.find((p) => matches(p.href));
       if (!page) return false;
       dispatch(setUserNavigated(true));
       setActiveBoundaryPage(null);
       setCursorIndex(spreadStartAt(page.index));
       return true;
     };
+    const isLoaded = (chapterIndex: number) => allPages.some((page) => page.archive?.chapterIndex === chapterIndex);
+    const settleAwaited = (opened: boolean) => {
+      const awaited = awaitedPageRef.current;
+      awaitedPageRef.current = null;
+      awaited?.settle(opened);
+    };
+    if (awaitedPageRef.current && isLoaded(awaitedPageRef.current.chapterIndex)) {
+      settleAwaited(open(awaitedPageRef.current.matches));
+    }
+    comicPageNavigation.current = (matches, matchesChapter) => {
+      settleAwaited(false);
+      if (open(matches)) return true;
+      const chapterIndex = matchesChapter
+        ? archiveChapters.findIndex((chapter) => chapter.manifestUrl && matchesChapter(chapter.manifestUrl))
+        : -1;
+      if (chapterIndex < 0 || isLoaded(chapterIndex)) return false;
+      return new Promise<boolean>((settle) => {
+        const awaited = { chapterIndex, matches, settle };
+        awaitedPageRef.current = awaited;
+        void loadChapter(chapterIndex).then((loaded) => {
+          if (!loaded && awaitedPageRef.current === awaited) settleAwaited(false);
+        });
+      });
+    };
     return () => { comicPageNavigation.current = null; };
-  }, [comicPageNavigation, allPages, dispatch, setCursorIndex, spreadStartAt]);
+  }, [comicPageNavigation, allPages, archiveChapters, dispatch, loadChapter, setCursorIndex, spreadStartAt]);
+
+  useEffect(() => () => {
+    awaitedPageRef.current?.settle(false);
+    awaitedPageRef.current = null;
+  }, []);
 
   const pageTocTree = useMemo(() => buildComicTocTree(publication, allPages), [publication, allPages]);
   const chapterTocTree = useMemo(() => {

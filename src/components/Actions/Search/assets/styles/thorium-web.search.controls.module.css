@@ -5,7 +5,8 @@
   position: absolute;
   left: 50%;
   bottom: calc(var(--bar) + 0.75rem + env(safe-area-inset-bottom));
-  z-index: 15;
+  /* Above the invisible strips that bring hidden bars back (1000), which would swallow a click. */
+  z-index: 1001;
   display: flex;
   align-items: center;
   box-sizing: border-box;
