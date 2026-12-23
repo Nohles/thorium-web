@@ -59,6 +59,7 @@ import { ThPluginProvider } from "../Plugins/PluginProvider";
 import { createDefaultPlugin } from "../Plugins/helpers/createDefaultPlugin";
 import { ComicReaderProgress } from "./components/ComicReaderProgress";
 import { ComicReaderViewport, type ComicBoundaryScrollControls } from "./components/ComicReaderViewport";
+import { comicVerticalFraction, comicVerticalLocations } from "./lib/comicVerticalAnchor";
 import { useComicSettings } from "./hooks/useComicSettings";
 import { useComicKeyboardShortcuts } from "./hooks/useComicKeyboardShortcuts";
 import { useComicKeyboardPeripherals } from "./hooks/useComicKeyboardPeripherals";
@@ -98,6 +99,8 @@ import {
 } from "./lib/comicArchiveSeries";
 import { type ComicLabels, useComicLabels } from "./lib/comicLabels";
 
+import { PublicationSearchProvider } from "../Actions/Search/PublicationSearchProvider";
+import { SearchResultControls } from "../Actions/Search/SearchResultControls";
 import { usePreferences } from "@/preferences/hooks/usePreferences";
 import { useI18n } from "@/i18n/useI18n";
 import { useLocale } from "react-aria";
@@ -132,7 +135,7 @@ const getChapterImages = (
   return items
     .filter((item) => !item.templated)
     .filter((item) => typeof item.type === "string" && item.type.startsWith("image/"))
-    .map((link, pageIndexInChapter) => {
+    .map((link, pageIndexInChapter, images) => {
       const href = resolveChapterResourceHref(manifestUrl, link.href);
       const pageLink = new Link({
         href,
@@ -151,6 +154,7 @@ const getChapterImages = (
         link: pageLink,
         href,
         title: pageLink.title || labels.page(index + 1),
+        chapterPageCount: images.length,
         archive: {
           chapterIndex: chapter.index,
           chapterHref: chapter.href,
@@ -258,14 +262,18 @@ const getArchiveIdentityFromCurrentChapter = (
 const findArchivePageInPages = (
   pages: ComicPage[],
   identity: Pick<ComicArchivePageIdentity, "chapterIndex" | "pageIndexInChapter" | "pageHref">
-): number =>
-  pages.findIndex(
-    (page) =>
-      page.archive?.chapterIndex === identity.chapterIndex &&
-      (page.archive.pageIndexInChapter === identity.pageIndexInChapter ||
-        (identity.pageHref &&
-          normalizeComparableHref(page.archive.pageHref) === normalizeComparableHref(identity.pageHref)))
-  );
+): number => {
+  // A directory locator's numeric position can count chapters instead of pages.
+  // Prefer the named member even if an earlier page matches that number.
+  if (identity.pageHref) {
+    const href = normalizeComparableHref(identity.pageHref);
+    const exact = pages.findIndex(page => page.archive?.chapterIndex === identity.chapterIndex &&
+      normalizeComparableHref(page.archive.pageHref) === href);
+    if (exact >= 0) return exact;
+  }
+  return pages.findIndex(page => page.archive?.chapterIndex === identity.chapterIndex &&
+    page.archive.pageIndexInChapter === identity.pageIndexInChapter);
+};
 
 const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, comicAutoReadingMode: autoMode }: StatefulReaderProps) => {
   const comicAutoReadingMode = autoMode as ComicReadingMode | undefined;
@@ -273,7 +281,7 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
   const { t } = useI18n();
   const { direction: uiDirection } = useLocale();
   const labels = useComicLabels();
-  const { publicationHref, homeHref, continueElsewhere } = useReaderNavigation();
+  const { publicationHref, homeHref, continueElsewhere, comicPageNavigation } = useReaderNavigation();
   const backLink = useReaderBackLink();
   const dispatch = useAppDispatch();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -528,11 +536,29 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
     chosenMode === ComicReadingMode.continuousHorizontal ||
     chosenMode === ComicReadingMode.webtoon;
 
+  const [openingData] = useState(() => localData);
+  const openingFraction = comicVerticalFraction(
+    isComicArchivePosition(openingData) ? openingData.fileLocator?.locations?.fragments : openingData?.locations?.fragments
+  );
+  const openingPage = storedPosition === undefined ? undefined : allPages[storedPosition];
+  const openingHref = isComicArchivePosition(openingData) ? openingData.pageHref : openingData?.href;
+  const resumeIndex = openingFraction !== undefined && openingPage && openingHref &&
+    (!isComicArchivePosition(openingData) || openingPage.archive?.chapterIndex === openingData.chapterIndex) &&
+    normalizeComparableHref(openingPage.archive?.pageHref ?? openingPage.href) === normalizeComparableHref(openingHref)
+    ? storedPosition : undefined;
+
+  const verticalPoint = useRef<{ href: string; fraction: number } | null>(null);
+  const pendingSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const persistComicPosition = useCallback(
     (index: number) => {
       if (!activeKey) return;
       const page = allPagesRef.current[index];
       if (!page?.link) return;
+      clearTimeout(pendingSave.current);
+      pendingSave.current = undefined;
+      const point = verticalPoint.current;
+      const offset = point?.href === page.href ? point.fraction : undefined;
+      if (point && point.href !== page.href) verticalPoint.current = null;
       if (page.archive) {
         const directoryLocator = manifestRef.current?.locatorFromLink(new Link({ href: page.archive.chapterHref }));
         const fileLocator = new Link({
@@ -540,7 +566,8 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
           type: page.link.type,
           title: page.link.title || page.title,
         }).locator.copyWithLocations({
-          progression: 0,
+          ...(offset === undefined || !page.chapterPageCount ? { progression: 0 } :
+            comicVerticalLocations(page.archive.pageIndexInChapter, page.chapterPageCount, offset)),
           position: page.archive.pageIndexInChapter + 1,
         });
         setLocalDataRef.current(
@@ -564,12 +591,36 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
       }
       const locator = manifestRef.current?.locatorFromLink(page.link);
       if (locator) {
-        setLocalDataRef.current(locator);
+        setLocalDataRef.current(offset === undefined ? locator :
+          locator.copyWithLocations(comicVerticalLocations(index, allPagesRef.current.length, offset)));
       }
       dispatch(updateComicPosition({ key: activeKey, pageIndex: index }));
     },
     [activeKey, dispatch]
   );
+
+  // Capture the last scroll even if the reader closes before the debounce fires.
+  // Resolve the page again because prefetching can renumber a whole chapter.
+  const flushVerticalPoint = useCallback(() => {
+    if (pendingSave.current === undefined) return;
+    clearTimeout(pendingSave.current);
+    pendingSave.current = undefined;
+    const index = allPagesRef.current.findIndex(page => page.href === verticalPoint.current?.href);
+    if (index >= 0) persistComicPosition(index);
+  }, [persistComicPosition]);
+  useLayoutEffect(() => {
+    window.addEventListener("pagehide", flushVerticalPoint, true);
+    return () => {
+      window.removeEventListener("pagehide", flushVerticalPoint, true);
+      flushVerticalPoint();
+    };
+  }, [flushVerticalPoint]);
+  const trackVerticalPoint = useCallback((href: string, fraction: number, restoring: boolean) => {
+    verticalPoint.current = { href, fraction };
+    if (restoring) return;
+    clearTimeout(pendingSave.current);
+    pendingSave.current = setTimeout(flushVerticalPoint, 120);
+  }, [flushVerticalPoint]);
 
   const {
     mode,
@@ -606,13 +657,9 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
     autoReadingMode: comicAutoReadingMode,
   });
 
-  useEffect(() => {
-    if (typeof storedPosition !== "number") return;
-    // Saved progress names the spread's last page; stay on the spread's first.
-    const target = spreadStartAt(storedPosition);
-    setCursorIndex((prev) => (spreadStartAt(prev) === target ? prev : target));
-  }, [storedPosition, setCursorIndex, spreadStartAt]);
-
+  // The controller restores the opening position as pages arrive. A saved
+  // position then trails the cursor and names the *end* of the spread.
+  // Feeding it back into the cursor when a spread splits alternates pages.
   // Remap during render, not in an effect: a commit with the stale index mounts the
   // previous chapter, whose scroll sync and neighbor prefetch then walk the reader
   // backwards one chapter per load.
@@ -783,6 +830,19 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
       },
     });
   }, [archiveChapters, backStep, comicNavigator, isArchiveSeries, loadChapter, publication, allPages, cursorIndex, setCursorIndex, step]);
+
+  useLayoutEffect(() => {
+    if (!comicPageNavigation) return;
+    comicPageNavigation.current = (matches) => {
+      const page = allPages.find(p => matches(p.href));
+      if (!page) return false;
+      dispatch(setUserNavigated(true));
+      setActiveBoundaryPage(null);
+      setCursorIndex(spreadStartAt(page.index));
+      return true;
+    };
+    return () => { comicPageNavigation.current = null; };
+  }, [comicPageNavigation, allPages, dispatch, setCursorIndex, spreadStartAt]);
 
   const pageTocTree = useMemo(() => buildComicTocTree(publication, allPages), [publication, allPages]);
   const chapterTocTree = useMemo(() => {
@@ -1201,6 +1261,9 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
                 <ComicReaderViewport
                   publication={publication}
                   pages={viewportPages}
+                  resumeIndex={resumeIndex}
+                  resumeFraction={openingFraction}
+                  onVerticalPoint={trackVerticalPoint}
                   spreadLayout={spreadLayout}
                   mode={mode}
                   direction={direction}
@@ -1215,6 +1278,7 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
                   containerRef={containerRef}
                   onPageLoadStateChange={onPageLoadStateChange}
                   boundaryPages={scrollBoundaryPages}
+                  activeBoundaryPage={activeBoundaryPage}
                   pagedBoundaryPage={!isScrollMode && activeBoundaryPage === "next" ? scrollBoundaryPages.next : undefined}
                   onBoundaryPageChange={handleBoundaryPageChange}
                   boundaryScrollControlsRef={boundaryScrollControlsRef}
@@ -1252,6 +1316,7 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
                     </button>
                   </div>
                 ) : null}
+                <SearchResultControls />
                 <ComicReaderProgress
                   mode={mode}
                   direction={direction}
@@ -1302,7 +1367,9 @@ export const StatefulComicReader = ({ plugins, ...props }: StatefulReaderProps) 
 
   return (
     <ThPluginProvider plugins={readerPlugins}>
-      <StatefulComicReaderInner {...props} plugins={plugins} />
+      <PublicationSearchProvider publication={props.publication}>
+        <StatefulComicReaderInner {...props} plugins={plugins} />
+      </PublicationSearchProvider>
     </ThPluginProvider>
   );
 };

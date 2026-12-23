@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import type { Locator } from "@readium/shared";
 import { Button } from "react-aria-components";
 import { ThActionsKeys } from "@/preferences/models";
@@ -10,11 +10,11 @@ import { StatefulSheetWrapper } from "../../Sheets/StatefulSheetWrapper";
 import { ThFormSearchField } from "@/core/Components";
 import { useDocking } from "../../Docking/hooks/useDocking";
 import { useI18n } from "@/i18n/useI18n";
-import { useNavigator } from "@/core/Navigator";
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
-import { setActionOpen } from "@/lib/actionsReducer";
-import { setImmersive, setPendingSearchQuery, setUserNavigated } from "@/lib/readerReducer";
-import { usePublicationSearch } from "./usePublicationSearch";
+import { setPendingSearchQuery } from "@/lib/readerReducer";
+import { useReaderNavigation } from "../../Reader/ReaderNavigationContext";
+import { usePublicationSearchSession } from "./PublicationSearchProvider";
+import { useOpenSearchMatch, useSetSearchOpen } from "./useOpenSearchMatch";
 
 const resultKey = (locator: Locator, index: number) =>
   `${locator.href}-${locator.locations.position ?? locator.locations.progression ?? index}`;
@@ -23,11 +23,7 @@ export const StatefulSearchContainer = ({
   triggerRef,
 }: StatefulActionContainerProps) => {
   const { t } = useI18n();
-  const { publication, unified } = useNavigator();
   const profile = useAppSelector((state) => state.reader.profile);
-  const reducedMotion = useAppSelector(
-    (state) => state.theming.prefersReducedMotion,
-  );
   const actionState = useAppSelector((state) =>
     profile ? state.actions.keys[profile][ThActionsKeys.search] : undefined,
   );
@@ -36,66 +32,75 @@ export const StatefulSearchContainer = ({
   );
   const dispatch = useAppDispatch();
   const docking = useDocking(ThActionsKeys.search);
+  const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState("");
-  const search = usePublicationSearch(publication);
-  const resetSearch = search.reset;
-  const runSearch = search.search;
+  const session = usePublicationSearchSession();
+  const { search: host } = useReaderNavigation();
+  const openMatch = useOpenSearchMatch();
+  const setOpen = useSetSearchOpen();
+  const resetSearch = session?.reset;
+  const runSearch = session?.search;
+  const hasActiveMatch = session?.hasActiveMatch;
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
   const wasOpenRef = useRef(false);
 
-  const setOpen = useCallback((value: boolean) => {
-    if (profile) {
-      dispatch(setActionOpen({
-        key: ThActionsKeys.search,
-        isOpen: value,
-        profile,
-      }));
-    }
-  }, [dispatch, profile]);
+  const isOpen = Boolean(actionState?.isOpen);
+  const activeIndex = session?.activeIndex ?? null;
+
+  // Bring the open match back into view when the reader returns to the list.
+  useEffect(() => {
+    if (!isOpen || !hasActiveMatch?.()) return;
+    const frame = requestAnimationFrame(() =>
+      resultsRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [hasActiveMatch, isOpen]);
 
   useEffect(() => {
-    const isOpen = Boolean(actionState?.isOpen);
     if (isOpen) {
       requestAnimationFrame(() => inputRef.current?.focus());
       const query = pendingSearchQuery?.trim();
       if (query) {
         setInputValue(query);
-        void runSearchRef.current(query);
+        void runSearchRef.current?.(query);
       }
       wasOpenRef.current = true;
       return;
     }
     if (wasOpenRef.current) {
-      setInputValue("");
-      resetSearch();
+      // A search with an open match lives on in the result controls.
+      // The match is set right before the panel closes, so ask rather than read the last render.
+      if (!hasActiveMatch?.()) resetSearch?.();
       if (pendingSearchQuery) {
         dispatch(setPendingSearchQuery(null));
       }
       wasOpenRef.current = false;
     }
-  }, [actionState?.isOpen, dispatch, pendingSearchQuery, resetSearch]);
+  }, [dispatch, hasActiveMatch, isOpen, pendingSearchQuery, resetSearch]);
 
-  if (!publication?.linkWithRel("search")) return null;
+  // Closing the result controls ends the search, so the next one starts empty.
+  const query = session?.query ?? "";
+  useEffect(() => {
+    if (!isOpen) setInputValue(query);
+  }, [isOpen, query]);
+
+  if (!session?.isAvailable) return null;
+  const search = session;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void search.search(inputValue);
   };
 
-  const handleResult = (locator: Locator) => {
-    unified.go(locator, !reducedMotion, (ok) => {
-      if (!ok) return;
-      dispatch(setImmersive(true));
-      dispatch(setUserNavigated(true));
-      setOpen(false);
-    });
-  };
-
-  const resultSummary = search.total !== undefined
-    ? `${search.locators.length} of ${search.total} results`
-    : `${search.locators.length} ${search.locators.length === 1 ? "result" : "results"}`;
+  const shown = search.locators.length;
+  const resultCount = `${(search.total ?? shown).toLocaleString()} ${(search.total ?? shown) === 1 ? "result" : "results"}`;
+  const resultSummary = search.isLoading && shown === 0
+    ? "Searching…"
+    : search.total !== undefined && shown < search.total
+      ? `${shown.toLocaleString()} of ${resultCount}`
+      : resultCount;
 
   return (
     <StatefulSheetWrapper
@@ -106,14 +111,15 @@ export const StatefulSearchContainer = ({
         heading: t("reader.search.title"),
         className: searchStyles.wrapper,
         placement: "bottom",
-        isOpen: actionState?.isOpen || false,
+        isOpen,
         onOpenChange: setOpen,
         onClosePress: () => setOpen(false),
         docker: docking.getDocker(),
-        focusWithinRef: inputRef,
+        // The sheet focuses the first control inside this, which is the search field.
+        focusWithinRef: formRef,
       }}
     >
-      <form className={ searchStyles.form } onSubmit={ handleSubmit }>
+      <form ref={ formRef } className={ searchStyles.form } onSubmit={ handleSubmit }>
         <ThFormSearchField
           aria-label={ t("reader.search.title") }
           value={ inputValue }
@@ -127,7 +133,7 @@ export const StatefulSearchContainer = ({
             input: {
               ref: inputRef,
               className: searchStyles.input,
-              placeholder: t("reader.search.placeholder"),
+              placeholder: host?.placeholder ?? t("reader.search.placeholder"),
             },
             searchIcon: {
               className: searchStyles.searchIcon,
@@ -148,6 +154,14 @@ export const StatefulSearchContainer = ({
           {search.isLoading && search.locators.length === 0 ? "Searching…" : t("common.actions.search")}
         </Button>
       </form>
+
+      {host?.notice ? <div className={ searchStyles.notice } role="status">{host.notice}</div> : null}
+
+      {search.matchMissing ? (
+        <p className={ searchStyles.notice } role="alert">
+          This match could not be opened. Search again to refresh the list.
+        </p>
+      ) : null}
 
       {search.error ? (
         <div className={ searchStyles.error } role="alert">
@@ -173,12 +187,13 @@ export const StatefulSearchContainer = ({
       ) : null}
 
       {search.locators.length > 0 ? (
-        <div className={ searchStyles.results } aria-label="Search results">
+        <div className={ searchStyles.results } ref={ resultsRef } role="group" aria-label="Search results">
           {search.locators.map((locator, index) => (
             <Button
               key={ resultKey(locator, index) }
               className={ searchStyles.result }
-              onPress={ () => handleResult(locator) }
+              aria-current={ index === activeIndex ? "true" : undefined }
+              onPress={ () => void openMatch(index) }
             >
               <span className={ searchStyles.resultMeta }>
                 <span>{locator.title || `Result ${index + 1}`}</span>

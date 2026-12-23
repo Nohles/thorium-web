@@ -1,0 +1,102 @@
+/* Above page layers and arrows. */
+.controls {
+  /* What the bars take from the page: nothing when they are stacked around it. */
+  --bar: 0px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bar) + 0.75rem + env(safe-area-inset-bottom));
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--th-theme-text) 16%, transparent);
+  border-radius: 0.9rem;
+  background: var(--th-theme-background);
+  color: var(--th-theme-text);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Over the built-in footer, whose page count can wait, so no text is covered. */
+.controls[data-over-footer] {
+  --bar-height: calc(var(--th-icon-size, 24px) * 2.5);
+  bottom: calc(var(--bar) - var(--bar-height) + (var(--bar-height) - 3.125rem) / 2 + env(safe-area-inset-bottom));
+}
+
+.controls[data-placement="top"] {
+  top: calc(var(--bar) + 0.75rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* Layered bars slide over the page, so leave their height free even while they are hidden. */
+:global(.thorium_web_layeredUI) .controls {
+  --bar: calc(var(--th-icon-size, 24px) * 2.5);
+}
+
+.query,
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.query {
+  gap: 0.5rem;
+  min-width: 0;
+  padding-inline: 0.65rem;
+  font-weight: 600;
+}
+
+.query span {
+  overflow: hidden;
+  max-width: 16ch;
+  text-overflow: ellipsis;
+}
+
+.controls svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
+.count {
+  padding-inline: 0.5rem;
+  color: color-mix(in srgb, var(--th-theme-text) 72%, var(--th-theme-background));
+  font-variant-numeric: tabular-nums;
+}
+
+.query[data-hovered],
+.step[data-hovered] {
+  background: color-mix(in srgb, var(--th-theme-text) 9%, transparent);
+}
+
+.query[data-focus-visible],
+.step[data-focus-visible] {
+  outline: 2px solid var(--th-theme-focus);
+  outline-offset: -2px;
+}
+
+.step[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 26rem) {
+  .query span {
+    max-width: 8ch;
+  }
+}

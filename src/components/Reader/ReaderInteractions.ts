@@ -11,6 +11,8 @@ export interface ReaderDecorationStyle {
   tint?: string;
   layout?: string;
   width?: string;
+  /** Set to false to show `tint` as given. By default it is adjusted to contrast with the page. */
+  enforceContrast?: boolean;
 }
 
 export interface ReaderDecorationInput {
@@ -1076,7 +1078,9 @@ const toDecorationPayload = (
         width: activationOnly
           ? "wrap"
           : decoration.style?.width ?? "wrap",
-        ...(activationOnly ? { enforceContrast: false } : {}),
+        ...(activationOnly || decoration.style?.enforceContrast === false
+          ? { enforceContrast: false }
+          : {}),
       },
     },
   };

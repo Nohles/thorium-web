@@ -117,10 +117,10 @@ test("double-page mode saves the final spread's last page and restores to its fi
   const writes: number[] = [];
   let controls: { goNext: () => void; canGoNext: boolean; setCursorIndex: (index: number) => void } | null = null;
 
-  function Reader({ savedPosition }: { savedPosition?: number }) {
+  function Reader({ savedPosition, cover = false }: { savedPosition?: number; cover?: boolean }) {
     const persist = useCallback((index: number) => { writes.push(index); }, []);
     const controller = useComicReaderController({
-      pages, settings, savedPosition, onPersistPosition: persist, chapterSegments: [], chapterBoundariesEnabled: false,
+      pages, settings: { ...settings, spreadCoverAlone: cover }, savedPosition, onPersistPosition: persist, chapterSegments: [], chapterBoundariesEnabled: false,
     });
     controls = controller;
     return <output>{controller.cursorIndex}</output>;
@@ -133,6 +133,16 @@ test("double-page mode saves the final spread's last page and restores to its fi
     assert.equal(container.textContent, "50");
     assert.equal(controls!.canGoNext, false);
     assert.equal(writes.at(-1), 51);
+    // A search jump selects the first spread and saves its end. Splitting
+    // that spread must keep the cursor on the cover even as storage updates.
+    await act(async () => controls!.setCursorIndex(0));
+    assert.equal(writes.at(-1), 1);
+    await act(async () => root.render(<Reader savedPosition={1} />));
+    await act(async () => root.render(<Reader savedPosition={1} cover />));
+    assert.equal(container.textContent, "0");
+    assert.equal(writes.at(-1), 0);
+    await act(async () => root.render(<Reader savedPosition={0} cover />));
+    assert.equal(container.textContent, "0");
     await act(async () => root.unmount());
 
     const restoredRoot = createRoot(container);

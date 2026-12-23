@@ -27,6 +27,7 @@ export type ComicPage = {
   href: string;
   title: string;
   archive?: ComicArchivePageIdentity;
+  chapterPageCount?: number;
 };
 
 export const getEffectiveReadingMode = (

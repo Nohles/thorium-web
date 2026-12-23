@@ -96,6 +96,14 @@
   transform: translateY(1px);
 }
 
+.notice {
+  margin: 0;
+  padding-top: calc(var(--th-layout-spacing) * 0.75);
+  color: color-mix(in srgb, var(--th-theme-text) 68%, var(--th-theme-background));
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .summary {
   display: flex;
   justify-content: space-between;
@@ -141,6 +149,10 @@
 .result[data-hovered] {
   background: var(--th-theme-hover);
   color: var(--th-theme-onHover);
+}
+
+.result[aria-current] {
+  border-color: color-mix(in srgb, #f5c84c 75%, var(--th-theme-text));
 }
 
 .result[data-focus-visible] {
