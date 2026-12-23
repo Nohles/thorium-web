@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locator, Publication } from "@readium/shared";
+import type { ReaderSearch } from "../../Reader/ReaderNavigationContext";
 import { searchPublicationPage } from "./searchPublication";
 
 interface PublicationSearchState {
@@ -19,8 +20,12 @@ const initialState: PublicationSearchState = {
   query: "",
 };
 
-export function usePublicationSearch(publication: Publication | undefined) {
+/** Searches the publication's own search service, or `host` when the application supplies one. */
+export function usePublicationSearch(publication: Publication | undefined, host?: ReaderSearch) {
   const [state, setState] = useState<PublicationSearchState>(initialState);
+  // Hosts rebuild their callbacks on every render. That must not restart anything here.
+  const hostRef = useRef(host);
+  hostRef.current = host;
   const abortController = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
@@ -35,7 +40,8 @@ export function usePublicationSearch(publication: Publication | undefined) {
 
   const search = useCallback(async (query: string, append = false) => {
     const normalizedQuery = query.trim();
-    if (!publication || !normalizedQuery) {
+    const hostSearch = hostRef.current?.search;
+    if ((!publication && !hostSearch) || !normalizedQuery) {
       reset();
       return;
     }
@@ -55,12 +61,14 @@ export function usePublicationSearch(publication: Publication | undefined) {
     }));
 
     try {
-      const page = await searchPublicationPage({
-        publication,
-        query: normalizedQuery,
-        nextHref,
-        signal: controller.signal,
-      });
+      const page = hostSearch
+        ? await hostSearch({ query: normalizedQuery, nextHref, signal: controller.signal })
+        : await searchPublicationPage({
+          publication: publication!,
+          query: normalizedQuery,
+          nextHref,
+          signal: controller.signal,
+        });
       if (controller.signal.aborted) return;
       setState((current) => ({
         error: undefined,
@@ -88,11 +96,10 @@ export function usePublicationSearch(publication: Publication | undefined) {
 
   useEffect(() => cancel, [cancel]);
 
-  return {
-    ...state,
-    cancel,
-    loadMore: () => search(state.query, true),
-    reset,
-    search: (query: string) => search(query),
-  };
+  const start = useCallback((query: string) => search(query), [search]);
+  const loadMore = useCallback(() => search(state.query, true), [search, state.query]);
+  return useMemo(
+    () => ({ ...state, cancel, loadMore, reset, search: start }),
+    [cancel, loadMore, reset, start, state],
+  );
 }

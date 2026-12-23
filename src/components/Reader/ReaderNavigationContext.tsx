@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, type ComponentType, type ReactNode, type SVGProps } from "react";
+import type { Locator } from "@readium/shared";
+import type { PublicationSearchPage } from "../Actions/Search/searchPublication";
 import type { ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 
 export type ComicContinueElsewhereAction = {
@@ -75,7 +77,35 @@ export type ReaderSettingsDefaults = {
   canMakeDefault?: boolean;
 };
 
+/**
+ * Application-owned search for publications whose text Readium cannot search,
+ * such as scanned comic pages. It drives the same search panel and result
+ * controls as the publication's own search service.
+ */
+export type ReaderSearch = {
+  search: (request: { query: string; nextHref?: string; signal: AbortSignal }) => Promise<PublicationSearchPage>;
+  /** Brings a result on screen. Return false when it cannot be opened. */
+  go: (locator: Locator) => boolean | Promise<boolean>;
+  /** Called when the reader leaves the results, to remove any mark on the page. */
+  clear?: () => void;
+  /** What is searched. Results are dropped when this changes. */
+  scope?: string;
+  placeholder?: string;
+  /** Shown under the search field, e.g. how much of the publication can be searched so far. */
+  notice?: ReactNode;
+  /** Where the result controls sit, so they never cover the match. Defaults to the bottom. */
+  controlsPlacement?: (locator: Locator) => "top" | "bottom";
+};
+
 export interface ReaderNavigation {
+  /** Replaces the publication's own search service. */
+  search?: ReaderSearch;
+  /** Optional host controls for the visual reader's main settings panel. */
+  extraSettings?: ReactNode;
+  /** The layer shares the decoded page's positioning and scrolling container. */
+  comicPageLayer?: ComponentType<{ image: HTMLImageElement }>;
+  /** Select a loaded chapter member in the current reading mode. */
+  comicPageNavigation?: { current: ((matches: (href: string) => boolean) => boolean) | null };
   /** Href for the media item page (e.g. One Piece details). */
   publicationHref?: string;
   /** Href for the app home / root route. */

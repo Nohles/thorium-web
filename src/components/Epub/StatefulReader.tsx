@@ -105,6 +105,8 @@ import {
   type ReaderInteractionProps,
 } from "../Reader/ReaderInteractions";
 import { useReaderDecorations } from "../Reader/useReaderDecorations";
+import { PublicationSearchProvider, useSearchMatchDecorations } from "../Actions/Search/PublicationSearchProvider";
+import { SearchResultControls } from "../Actions/Search/SearchResultControls";
 import {
   mergeReaderInteractions,
 } from "../Reader/DictionaryReaderAdapter";
@@ -141,9 +143,11 @@ export const StatefulReader = ({
   return (
     <>
       <ThPluginProvider plugins={readerPlugins}>
-        <StatefulReaderInner publication={ publication } localDataKey={ localDataKey } positionStorage={ positionStorage } containerRefSetter={ containerRefSetter }
-          interactions={ interactions }
-        />
+        <PublicationSearchProvider publication={ publication }>
+          <StatefulReaderInner publication={ publication } localDataKey={ localDataKey } positionStorage={ positionStorage } containerRefSetter={ containerRefSetter }
+            interactions={ interactions }
+          />
+        </PublicationSearchProvider>
       </ThPluginProvider>
     </>
   );
@@ -405,7 +409,7 @@ const StatefulReaderInner = ({ publication, localDataKey, positionStorage, conta
   // Leaving the reader still stores the last reported position.
   useEffect(() => () => handlePositionChanged.flush(), [handlePositionChanged]);
 
-  const { decorations } = interactions;
+  const decorations = useSearchMatchDecorations(interactions.decorations);
 
   const mergeContentProtection = (
     config: IContentProtectionConfig | undefined,
@@ -739,6 +743,7 @@ const StatefulReaderInner = ({ publication, localDataKey, positionStorage, conta
 
             <article className={ readerStyles.wrapper } aria-label={ t("reader.app.publicationWrapper") }>
               <div id="thorium-web-container" className={ readerStyles.iframeContainer } ref={ container }></div>
+              <SearchResultControls />
             </article>
 
           { !isScroll 

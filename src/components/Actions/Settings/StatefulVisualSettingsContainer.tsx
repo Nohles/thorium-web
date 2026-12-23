@@ -22,6 +22,7 @@ import { StatefulActionContainerProps } from "../models/actions";
 
 import { StatefulSettingsWrapper } from "./StatefulSettingsWrapper";
 import { StatefulSettingsDefaults } from "./StatefulSettingsDefaults";
+import { useReaderNavigation } from "../../Reader/ReaderNavigationContext";
 import { StatefulSpacingGroupContainer } from "../../Settings/Spacing/StatefulSpacingGroup";
 import { StatefulTextGroupContainer } from "../../Settings/Text/StatefulTextGroup";
 import { StatefulCustomTheme } from "../../Settings/StatefulTheme";
@@ -120,6 +121,7 @@ export const StatefulVisualSettingsContainer = ({
     return true;
   }, [profile, hasDisplayTransformability]);
 
+  const { extraSettings } = useReaderNavigation();
   const renderSettings = useCallback(() => {
     switch (contains) {
       case ThSettingsContainerKeys.text:
@@ -163,11 +165,12 @@ export const StatefulVisualSettingsContainer = ({
                 })
               : <></>
             }
+            {extraSettings}
             <StatefulSettingsDefaults />
           </>
         );
     }
-  }, [settingsComponentsMap, contains, settingItems, isTextNested, isSpacingNested, isWebPubDisabled, editingCustomTheme]);
+  }, [settingsComponentsMap, contains, settingItems, isTextNested, isSpacingNested, isWebPubDisabled, editingCustomTheme, extraSettings]);
 
   const getHeading = useCallback(() => {
     switch (contains) {

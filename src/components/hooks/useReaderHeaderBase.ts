@@ -27,7 +27,7 @@ export const useReaderHeaderBase = (actionKeys: string[]) => {
   const { t } = useI18n();
   const { actionsComponentsMap } = usePlugins();
   const { publication } = useNavigator();
-  const { headerActionItems } = useReaderNavigation();
+  const { headerActionItems, search } = useReaderNavigation();
 
   const overflowMap = useAppSelector(state => state.actions.overflow);
   const isScroll = useIsScroll();
@@ -92,14 +92,14 @@ export const useReaderHeaderBase = (actionKeys: string[]) => {
         return isPositionsListValid(positionsList);
       }
       if (item.key === ThActionsKeys.search) {
-        return Boolean(publication?.linkWithRel("search"));
+        return Boolean(search ?? publication?.linkWithRel("search"));
       }
       if (item.key === ThActionsKeys.fullscreen) {
         return document.fullscreenEnabled && !isIOSish();
       }
       return true;
     });
-  }, [actionKeys, actionsComponentsMap, positionsList, publication, headerActionItems]);
+  }, [actionKeys, actionsComponentsMap, positionsList, publication, headerActionItems, search]);
 
   /** Adds collapsibility entries for host header items so the bar can triage them. */
   const withHeaderActionItemPrefs = useCallback(<T extends CollapsiblePref>(prefs: T): T => {

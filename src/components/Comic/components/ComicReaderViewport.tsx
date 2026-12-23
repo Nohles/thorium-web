@@ -1,5 +1,6 @@
 "use client";
 
+import { preserveComicVerticalAnchor } from "../lib/comicVerticalAnchor";
 import { HttpResource, Link, Publication } from "@readium/shared";
 import {
   CSSProperties,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/comicSettingsReducer";
 import { useI18n } from "@/i18n/useI18n";
 import { useAppSelector } from "@/lib/hooks";
-import type { ComicContinueElsewhereAction } from "@/components/Reader/ReaderNavigationContext";
+import { useReaderNavigation, type ComicContinueElsewhereAction } from "@/components/Reader/ReaderNavigationContext";
 import {
   ComicPageLayoutMode,
   getImagePlaceholderStyling,
@@ -768,7 +769,9 @@ const ComicImage = memo(function ComicImage({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const shouldStretchRef = useRef(false);
-  const [isImageReady, setIsImageReady] = useState(false);
+  const { comicPageLayer: PageLayer } = useReaderNavigation();
+  const [readyImage, setReadyImage] = useState<HTMLImageElement | null>(null);
+  const isImageReady = !!readyImage;
   const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(false);
   const [imageDimensions, setImageDimensions] = useState<ComicImageDimensions | undefined>(() =>
     getComicImageDimensions(publication, link)
@@ -780,7 +783,7 @@ const ComicImage = memo(function ComicImage({
 
   useEffect(() => {
     shouldStretchRef.current = false;
-    setIsImageReady(false);
+    setReadyImage(null);
   }, [link.href, reloadKey]);
 
   // When a page leaves the load window its src is released; drop ready/stretch
@@ -788,7 +791,7 @@ const ComicImage = memo(function ComicImage({
   useEffect(() => {
     if (!objectUrl) {
       shouldStretchRef.current = false;
-      setIsImageReady(false);
+      setReadyImage(null);
     }
   }, [objectUrl]);
 
@@ -851,7 +854,7 @@ const ComicImage = memo(function ComicImage({
     if (link.href) invalidateComicImageBlob(publication, link.href);
     // A detached <img> keeps downloading until collected; free its connection now.
     imageRef.current?.removeAttribute("src");
-    setIsImageReady(false);
+    setReadyImage(null);
     setReloadState((previous) => ({
       href: link.href,
       count: (previous.href === link.href ? previous.count : 0) + 1,
@@ -901,7 +904,7 @@ const ComicImage = memo(function ComicImage({
           decodeStartRef.current = undefined;
         }
         shouldStretchRef.current = stretch;
-        setIsImageReady(true);
+        setReadyImage(img);
       };
       if (typeof img.decode === "function") img.decode().then(reveal, reveal);
       else reveal();
@@ -910,7 +913,7 @@ const ComicImage = memo(function ComicImage({
   );
 
   const onImgError = useCallback(() => {
-    setIsImageReady(false);
+    setReadyImage(null);
     reportImageError();
   }, [reportImageError]);
 
@@ -995,6 +998,7 @@ const ComicImage = memo(function ComicImage({
             }
           />
         ) : null}
+        {PageLayer && readyImage && objectUrl && !hasFailed && <PageLayer image={readyImage} />}
         <ComicImageStatus
           showSpinner={loadState === "loading" && isPlaceholderVisible}
           showRetryAction={showRetryAction}
@@ -1033,6 +1037,7 @@ export type ComicBoundaryScrollControls = {
 
 const ComicChapterBoundaryPage = ({
   kind,
+  tabIndex,
   currentTitle,
   adjacentTitle,
   onNavigate,
@@ -1040,6 +1045,7 @@ const ComicChapterBoundaryPage = ({
   continueElsewhere,
 }: ComicBoundaryPageData & {
   kind: ComicBoundaryPageKind;
+  tabIndex?: number;
 }) => {
   const { t } = useI18n();
   const isExitPage = !onNavigate && (!!goBack || !!continueElsewhere);
@@ -1077,6 +1083,7 @@ const ComicChapterBoundaryPage = ({
                 <button
                   type="button"
                   className={styles.actionButton}
+                  tabIndex={tabIndex}
                   onPointerUp={(event) => event.stopPropagation()}
                   onClick={continueElsewhere.onContinue}
                 >
@@ -1086,6 +1093,7 @@ const ComicChapterBoundaryPage = ({
               {goBack ? (
                 <a
                   href={goBack.href}
+                  tabIndex={tabIndex}
                   className={styles.actionButton}
                   data-variant={continueElsewhere ? "secondary" : undefined}
                   onPointerUp={(event) => event.stopPropagation()}
@@ -1111,6 +1119,7 @@ const ComicChapterBoundaryPage = ({
                 <button
                   type="button"
                   className={styles.actionButton}
+                  tabIndex={tabIndex}
                   onPointerUp={(event) => event.stopPropagation()}
                   onClick={onNavigate}
                 >
@@ -1197,6 +1206,9 @@ const alignScrollerToPage = (
 };
 
 export type ComicReaderViewportProps = {
+  resumeIndex?: number;
+  resumeFraction?: number;
+  onVerticalPoint?: (href: string, fraction: number, restoring: boolean) => void;
   publication: Publication;
   pages: ComicPage[];
   /** Double-page pairing for the whole publication. */
@@ -1219,11 +1231,15 @@ export type ComicReaderViewportProps = {
   };
   /** Paged modes: an exit page shown in place of the pages. */
   pagedBoundaryPage?: ComicBoundaryPageData;
+  activeBoundaryPage?: ComicBoundaryPageKind | null;
   onBoundaryPageChange?: (kind: ComicBoundaryPageKind | null) => void;
   boundaryScrollControlsRef?: MutableRefObject<ComicBoundaryScrollControls | null>;
 };
 
 export const ComicReaderViewport = ({
+  resumeIndex,
+  resumeFraction,
+  onVerticalPoint,
   publication,
   pages,
   spreadLayout,
@@ -1240,6 +1256,7 @@ export const ComicReaderViewport = ({
   containerRef,
   onPageLoadStateChange,
   boundaryPages,
+  activeBoundaryPage,
   pagedBoundaryPage,
   onBoundaryPageChange,
   boundaryScrollControlsRef,
@@ -1273,6 +1290,21 @@ export const ComicReaderViewport = ({
   const setScrollRef = useCallback((el: HTMLDivElement | null) => {
     scrollRef.current = el;
   }, []);
+
+  // On open or after dismissing a dialog, focus may be back on the document.
+  // Let the browser scroll the comic natively without taking keys from controls.
+  useEffect(() => {
+    if (!isVerticalScrollMode) return;
+    const focusForScroll = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.target !== document.body ||
+          event.altKey || event.ctrlKey || event.metaKey) return;
+      if (["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp", " "].includes(event.key)) {
+        scrollRef.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", focusForScroll);
+    return () => window.removeEventListener("keydown", focusForScroll);
+  }, [isVerticalScrollMode]);
 
   useComicPageWarmup({ publication, pages, cursorIndex, loadDirection });
 
@@ -1419,7 +1451,10 @@ export const ComicReaderViewport = ({
     } else {
       return;
     }
-    if (idx !== cursorIndex) setLoadDirection(idx > cursorIndex ? 1 : -1);
+    if (idx !== cursorIndex) {
+      readerHasPositionRef.current = true;
+      setLoadDirection(idx > cursorIndex ? 1 : -1);
+    }
     setCursorIndex((prev) => {
       if (prev === idx) return prev;
       syncFromScrollRef.current = true;
@@ -1533,6 +1568,32 @@ export const ComicReaderViewport = ({
     alignScrollerToPage(el, firstPage, isHorizontal, "start");
   }, [cursorIndex, hasPreviousBoundary, mode, pages, suppressScrollSync]);
 
+  useLayoutEffect(() => {
+    const root = scrollRef.current;
+    if (!root || !isVerticalScrollMode || typeof ResizeObserver === "undefined") return;
+    const target = !readerHasPositionRef.current && resumeIndex !== undefined
+      ? pages.find(page => page.index === resumeIndex) : undefined;
+    const element = target && itemRefs.current.get(target.index);
+    const initial = element && resumeFraction !== undefined
+      ? { page: element, fraction: resumeFraction } : undefined;
+    if (initial && target) {
+      syncFromScrollRef.current = true;
+      onVerticalPoint?.(target.href, initial.fraction, true);
+    }
+    return preserveComicVerticalAnchor(
+      root,
+      () => itemRefs.current.get(getActivePageIndexVertical(root, itemRefs.current)),
+      () => isProgrammaticScrollRef.current || !!stopChapterSettleRef.current,
+      initial,
+      ({ page, fraction }) => {
+        readerHasPositionRef.current = true;
+        const index = Number(page.dataset.pageIndex);
+        const current = pages[index - pages[0]!.index];
+        if (current?.index === index) onVerticalPoint?.(current.href, fraction, false);
+      },
+    );
+  }, [isVerticalScrollMode, pages, resumeIndex, resumeFraction, onVerticalPoint]);
+
   useEffect(() => {
     if (mode !== ComicReadingMode.continuousHorizontal) return;
     const el = scrollRef.current;
@@ -1544,10 +1605,10 @@ export const ComicReaderViewport = ({
     };
   }, [mode, scheduleActivePageUpdate]);
 
+  // Webtoon and continuous vertical share the same scroller. Switching between
+  // them must not recenter a long strip as if the reader had jumped to a page.
   useEffect(() => {
-    if (mode !== ComicReadingMode.continuousVertical && mode !== ComicReadingMode.continuousHorizontal && mode !== ComicReadingMode.webtoon) {
-      return;
-    }
+    if (!isContinuousScrollMode) return;
     if (syncFromScrollRef.current) {
       syncFromScrollRef.current = false;
       return;
@@ -1555,7 +1616,7 @@ export const ComicReaderViewport = ({
     const root = scrollRef.current;
     const el = itemRefs.current.get(cursorIndex);
     if (!el) return;
-    const isHorizontal = mode === ComicReadingMode.continuousHorizontal;
+    const isHorizontal = !isVerticalScrollMode;
     // Centering would scroll a tall first page halfway past its top, and a reader
     // on the previous-chapter page has just landed the cursor on the first page.
     const atChapterStart =
@@ -1571,7 +1632,7 @@ export const ComicReaderViewport = ({
     stopChapterSettleRef.current?.();
     suppressScrollSync();
     el.scrollIntoView({ block: "center", inline: "center", behavior: "auto" });
-  }, [cursorIndex, mode, pages, suppressScrollSync]);
+  }, [cursorIndex, isContinuousScrollMode, isVerticalScrollMode, pages, suppressScrollSync]);
 
   useEffect(() => {
     return () => {
@@ -1694,6 +1755,7 @@ export const ComicReaderViewport = ({
     <div
       ref={containerRef}
       className={styles.viewport}
+      data-comic-layout={isVerticalScrollMode ? "vertical" : "viewport"}
       onPointerUp={handlePointerUp}
       onPointerCancel={(event) => activePointersRef.current.delete(event.pointerId)}
     >
@@ -1701,18 +1763,21 @@ export const ComicReaderViewport = ({
         <div
           ref={setScrollRef}
           className={styles.scroller}
+          tabIndex={isVerticalScrollMode ? 0 : undefined}
+          role="region"
+          aria-label={publication.metadata.title.getTranslation()}
           data-orientation={isVerticalScrollMode ? "vertical" : "horizontal"}
           style={{ gap: pageGapPx }}
         >
           {boundaryPages?.previous ? (
             <div ref={setBoundaryRef("prev")} className={styles.scrollCell} data-boundary="prev">
-              <ComicChapterBoundaryPage kind="prev" {...boundaryPages.previous} />
+              <ComicChapterBoundaryPage kind="prev" tabIndex={isVerticalScrollMode && activeBoundaryPage !== "prev" ? -1 : undefined} {...boundaryPages.previous} />
             </div>
           ) : null}
           {pages.map(renderScrollPage)}
           {boundaryPages?.next ? (
             <div ref={setBoundaryRef("next")} className={styles.scrollCell} data-boundary="next">
-              <ComicChapterBoundaryPage kind="next" {...boundaryPages.next} />
+              <ComicChapterBoundaryPage kind="next" tabIndex={isVerticalScrollMode && activeBoundaryPage !== "next" ? -1 : undefined} {...boundaryPages.next} />
             </div>
           ) : null}
         </div>
