@@ -37,7 +37,7 @@ export interface ThAudioProgressProps {
   onHoverProgression?: (progression: number | null) => void;
   segments?: TimelineSegment[];
   /** A short line between the two times, such as the time left in the book. */
-  summary?: string;
+  summary?: React.ReactNode;
   compounds?: {
     wrapper?: React.HTMLAttributes<HTMLDivElement>;
     current?: React.HTMLAttributes<HTMLDivElement>;
@@ -48,6 +48,8 @@ export interface ThAudioProgressProps {
     remainingTime?: React.HTMLAttributes<HTMLSpanElement>;
     summary?: React.HTMLAttributes<HTMLSpanElement>;
     seekableRange?: React.HTMLAttributes<HTMLDivElement>;
+    /** The played part of the track. Only drawn when given. */
+    played?: React.HTMLAttributes<HTMLDivElement>;
     fragmentTick?: React.HTMLAttributes<HTMLDivElement>;
     tooltip?: WithRef<PositionProps & React.HTMLAttributes<HTMLDivElement>, HTMLDivElement>;
     overlayContainer?: OverlayContainerProps;
@@ -174,6 +176,15 @@ export const ThAudioProgress = ({
               }}
             />
           )) }
+          { compounds?.played && (
+            <div
+              { ...compounds.played }
+              style={{
+                width: `${ duration > 0 ? Math.min(100, (displayTime / duration) * 100) : 0 }%`,
+                ...compounds.played.style,
+              }}
+            />
+          ) }
           { segments?.map((segment, i) => (
             <div
               key={ `segment-${ i }` }
