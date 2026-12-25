@@ -3,6 +3,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode, type SVGProps } from "react";
 import type { Locator } from "@readium/shared";
 import type { PublicationSearchPage } from "../Actions/Search/searchPublication";
+import type { ReaderAudioPage } from "../Audio/Page/models";
 import type { ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 
 export type ComicContinueElsewhereAction = {
@@ -145,7 +146,17 @@ export interface ReaderNavigation {
   continueElsewhere?: ComicContinueElsewhereAction;
   /** Reset and make-default actions shown at the bottom of the settings panel. */
   settingsDefaults?: ReaderSettingsDefaults;
+  /** Shows audiobooks on the full audiobook page, with the app's additions. */
+  audioPage?: ReaderAudioPage;
 }
+
+export type {
+  ReaderAudioPage,
+  ReaderAudioPanel,
+  ReaderAudioPanelProps,
+  ReaderAudioTheme,
+  ReaderAudioThemes,
+} from "../Audio/Page/models";
 
 const ReaderNavigationContext = createContext<ReaderNavigation>({});
 

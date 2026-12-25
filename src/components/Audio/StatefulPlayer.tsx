@@ -24,6 +24,8 @@ import { StatefulAudioMetadata } from "./StatefulAudioMetadata";
 import { StatefulAudioPlaybackControls } from "./controls/StatefulAudioPlaybackControls";
 import { StatefulAudioMediaActions } from "./actions/StatefulAudioMediaActions";
 import { StatefulAudioProgressBar } from "./controls/StatefulAudioProgressBar";
+import { AudioPage } from "./Page/AudioPage";
+import type { AudioPagePalette } from "./Page/audioPalette";
 
 import { useAudioPreferences } from "@/preferences/hooks/useAudioPreferences";
 import { useAudioNavigator } from "@/core/Hooks/Audio/useAudioNavigator";
@@ -71,6 +73,8 @@ export interface StatefulPlayerProps {
   positionStorage?: PositionStorage;
   coverUrl?: string;
   containerRefSetter?: (el: Element | null) => void;
+  /** Shows the audiobook page in these colors instead of the classic player. */
+  page?: { palette: AudioPagePalette; hasGlow: boolean };
 }
 
 export const StatefulPlayer = ({
@@ -79,7 +83,8 @@ export const StatefulPlayer = ({
   plugins,
   positionStorage,
   coverUrl,
-  containerRefSetter
+  containerRefSetter,
+  page
 }: StatefulPlayerProps) => {
   const readerPlugins = useMemo(
     () => plugins && plugins.length > 0 ? plugins : [createAudioDefaultPlugin()],
@@ -88,12 +93,12 @@ export const StatefulPlayer = ({
 
   return (
     <ThPluginProvider plugins={readerPlugins}>
-      <StatefulPlayerInner publication={ publication } localDataKey={ localDataKey } positionStorage={ positionStorage } coverUrl={ coverUrl } containerRefSetter={ containerRefSetter } />
+      <StatefulPlayerInner publication={ publication } localDataKey={ localDataKey } positionStorage={ positionStorage } coverUrl={ coverUrl } containerRefSetter={ containerRefSetter } page={ page } />
     </ThPluginProvider>
   );
 };
 
-const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, coverUrl, containerRefSetter }: { publication: Publication; localDataKey: string | null; positionStorage?: PositionStorage; coverUrl?: string; containerRefSetter?: (el: Element | null) => void }) => {
+const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, coverUrl, containerRefSetter, page }: Omit<StatefulPlayerProps, "plugins">) => {
   const { preferences } = useAudioPreferences();
   const { t } = useI18n();
   const profile = useAppSelector(state => state.reader.profile);
@@ -384,6 +389,22 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
       observer.disconnect();
     };
   }, [isExpanded]);
+
+  if (page) {
+    return (
+      <NavigatorProvider mediaNavigator={ audioNavigator } publication={ publication }>
+        <main className={ audioLayoutStyles.main }>
+          <AudioPage
+            publication={ publication }
+            coverUrl={ coverUrl }
+            palette={ page.palette }
+            hasGlow={ page.hasGlow }
+            containerRef={ containerRefSetter }
+          />
+        </main>
+      </NavigatorProvider>
+    );
+  }
 
   return (
     <>

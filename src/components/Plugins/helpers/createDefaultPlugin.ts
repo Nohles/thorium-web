@@ -54,7 +54,7 @@ export const createDefaultPlugin = (): ThPlugin => {
     id: "core",
     name: "Core Components",
     description: "Default components for Thorium Web Epub StatefulReader",
-    version: "1.5.64",
+    version: "1.5.65",
     components: {
       actions: {
         [ThActionsKeys.fullscreen]: {

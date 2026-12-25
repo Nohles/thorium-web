@@ -35,9 +35,11 @@ import { ThAudioPreferencesAdapter } from "@/preferences/adapters/ThAudioPrefere
 import { InitOptions } from "i18next";
 import {
   ReaderNavigationProvider,
+  useReaderNavigation,
   type ReaderNavigation,
   type ReaderSourceSelection,
 } from "./ReaderNavigationContext";
+import { audioPagePalette, COVER_COLORS } from "../Audio/Page/audioPalette";
 import type { ReaderInteractionProps } from "./ReaderInteractions";
 import type { DictionaryReaderCallbacks } from "./DictionaryReaderAdapter";
 
@@ -220,9 +222,32 @@ const StatefulAudioContent = ({ publication, localDataKey, positionStorage, cove
 
   const { coverBlobUrl, coverReady } = useCoverBlobUrl(coverUrl);
 
+  // The audiobook page brings its own colors, which its dialogs and tooltips
+  // share through the reader theme.
+  const { audioPage } = useReaderNavigation();
+  const coverTheme = useAppSelector(state => state.publication.coverTheme);
+  const pageThemes = audioPage?.themes;
+  const pageTheme = pageThemes?.items.find(theme => theme.id === pageThemes.selectedId);
+  const isCoverTheme = !pageTheme || Boolean(pageTheme.isCover);
+  const pageBackground = pageTheme?.background ?? COVER_COLORS.background;
+  const pageText = pageTheme?.text ?? COVER_COLORS.text;
+  const pageAccent = pageTheme?.accent;
+  const coverColor = isCoverTheme ? coverTheme?.background : undefined;
+  const hasPage = Boolean(audioPage);
+  const page = useMemo(() => hasPage
+    ? {
+        palette: audioPagePalette({ background: pageBackground, text: pageText, accent: pageAccent }, coverColor),
+        hasGlow: isCoverTheme,
+      }
+    : undefined, [hasPage, pageBackground, pageText, pageAccent, coverColor, isCoverTheme]);
+  const themeKeys = useMemo(
+    () => page ? { ...preferences.theming.themes.keys, audioPage: page.palette.tokens } : preferences.theming.themes.keys,
+    [page, preferences.theming.themes.keys],
+  );
+
   const { themeResolved, setContainerRef } = useTheming<ThemeKeyType>({
-    theme: themeObject.audio ?? "auto",
-    themeKeys: preferences.theming.themes.keys,
+    theme: page ? "audioPage" : themeObject.audio ?? "auto",
+    themeKeys,
     systemKeys: preferences.theming.themes.systemThemes,
     breakpointsMap: preferences.theming.breakpoints,
     coverUrl: coverBlobUrl,
@@ -250,7 +275,7 @@ const StatefulAudioContent = ({ publication, localDataKey, positionStorage, cove
       {/* The player chunk is lazy. A cold open would otherwise blank the
           whole viewport while it arrives. */}
       <Suspense fallback={ loader ?? <DefaultLoaderScreen /> }>
-        <StatefulPlayer publication={ publication } localDataKey={ localDataKey } plugins={ plugins } positionStorage={ positionStorage } coverUrl={ coverBlobUrl } containerRefSetter={ setContainerRef } />
+        <StatefulPlayer publication={ publication } localDataKey={ localDataKey } plugins={ plugins } positionStorage={ positionStorage } coverUrl={ coverBlobUrl } containerRefSetter={ setContainerRef } page={ page } />
       </Suspense>
     </StatefulLoader>
   );
