@@ -23,7 +23,6 @@ import {
   ComicReadingDirection,
   ComicReadingMode,
   ComicScaleType,
-  ComicTapZones,
   initComicSettings,
   setComicActiveKey,
 } from "@/lib/comicSettingsReducer";
@@ -1196,8 +1195,7 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
       if (!rect) return;
       const x = (event.clientX - rect.left) / rect.width;
       const y = (event.clientY - rect.top) / rect.height;
-      const zones = merged.tapZones === ComicTapZones.default ? ComicTapZones.rightAndLeft : merged.tapZones;
-      const action = resolveTapAction({ x, y, zones, direction });
+      const action = resolveTapAction({ x, y, zones: merged.tapZones, direction });
       if (action === "toggle") {
         if (merged.overlayMode === "auto") toggleMenu();
       } else if (action === "next") handleNext();
@@ -1243,14 +1241,13 @@ const StatefulComicReaderInner = ({ publication, localDataKey, positionStorage, 
 
   const tapZonePreviewCells = useMemo(() => {
     if (!merged.tapZonePreview) return [];
-    const zones = merged.tapZones === ComicTapZones.default ? ComicTapZones.rightAndLeft : merged.tapZones;
     const steps = 12;
     const cells: Array<{ row: number; col: number; action: "prev" | "next" | "toggle" }> = [];
     for (let row = 0; row < steps; row += 1) {
       for (let col = 0; col < steps; col += 1) {
         const x = (col + 0.5) / steps;
         const y = (row + 0.5) / steps;
-        const action = resolveTapAction({ x, y, zones, direction });
+        const action = resolveTapAction({ x, y, zones: merged.tapZones, direction });
         cells.push({ row, col, action });
       }
     }
