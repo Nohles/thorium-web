@@ -105,6 +105,36 @@ test("the Finished panel records the end even when it pushes the last strip abov
   } finally { f.close(); }
 });
 
+test("stopping partway down the Finished panel records the end of the chapter", () => {
+  const f = fixture();
+  try {
+    f.box.after = f.box.viewport;
+    const end = f.root.scrollHeight - f.box.viewport;
+    // The last line of the last page is still at the center of the screen.
+    f.root.scrollTop = end - f.box.viewport / 2 - 10;
+    f.scroll();
+    assert.ok(f.writes.at(-1)! < 1);
+    // Its panel and "Go back" are now on screen, well short of the very bottom.
+    f.root.scrollTop = end - 200;
+    f.scroll();
+    assert.equal(f.writes.at(-1), 1);
+    // Going back up to read again is not the end.
+    f.root.scrollTop = end - f.box.viewport;
+    f.scroll();
+    assert.ok(f.writes.at(-1)! < 1);
+  } finally { f.close(); }
+});
+
+test("the area above the first page is not the end of anything", () => {
+  const f = fixture();
+  try {
+    f.root.scrollTop = 100;
+    f.writes.length = 0;
+    f.scroll();
+    assert.deepEqual(f.writes, []);
+  } finally { f.close(); }
+});
+
 test("a short first page returns from a clamped viewport without writing a false start", () => {
   const f = fixture();
   try {
