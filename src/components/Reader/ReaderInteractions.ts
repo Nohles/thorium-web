@@ -1033,7 +1033,7 @@ const unionHostRect = (
 interface DecorationFrameSync {
   /** Decoration payload signature currently applied, by decoration id. */
   applied: Map<string, string>;
-  /** False once a sync fails; the next push falls back to a full resync. */
+  /** False while a sync is pending or after it fails; the next push falls back to a full resync. */
   clean: boolean;
 }
 
@@ -1108,18 +1108,17 @@ export function pushDecorationsToFrames(
     toDecorationPayload(decoration, group, options.activationOnly ?? false),
   );
 
-  type Acked = { ok: boolean };
   const synced: {
     state: DecorationFrameSync;
     desired: Map<string, string>;
-    acked: Acked[];
+    pending: number;
     settled: boolean;
   }[] = [];
-  let reachableTargets = 0;
+  let pending = 0;
+  let onAllAcknowledged: (() => void) | undefined;
 
   for (const target of targets) {
     if (!target.msg) continue;
-    reachableTargets += 1;
     const msg = target.msg;
     const matching =
       target.href === null
@@ -1144,44 +1143,41 @@ export function pushDecorationsToFrames(
       groupStates = new Map();
       frameSyncStates.set(msg, groupStates);
     }
-    let state = groupStates.get(group);
-    if (!state) {
-      state = { applied: new Map(), clean: true };
-      groupStates.set(group, state);
-    }
+    // Cleanup or a replacement push can arrive before this one settles.
+    // Give each push its own state so older replies cannot overwrite it.
+    const previous = groupStates.get(group);
+    const state = { applied: previous?.applied ?? new Map<string, string>(), clean: false };
+    groupStates.set(group, state);
+    const frame = { state, desired, pending: 0, settled: false };
+    synced.push(frame);
 
-    // A pooled chapter can still be loading while the visible one is ready.
-    // Its missing acknowledgements must not invalidate healthy frames and
-    // cause every retry to clear/re-add their visible highlights.
-    const acked: Acked[] = [];
-    const track = () => {
-      const record: Acked = { ok: false };
-      acked.push(record);
-      return (ok: boolean) => { record.ok = ok; };
+    const send = (data: unknown) => {
+      frame.pending++;
+      pending++;
+      let answered = false;
+      const acknowledge = (ok: boolean) => {
+        if (answered) return;
+        answered = true;
+        if (!ok) return;
+        frame.pending--;
+        if (--pending === 0) onAllAcknowledged?.();
+      };
+      try {
+        msg.send("decorate", data, acknowledge);
+      } catch {
+        // A closed channel follows the same timeout path as a rejected request.
+        acknowledge(false);
+      }
     };
 
-    if (!state.clean) {
-      // Frame state is unknown (a previous sync failed): full resync.
-      msg.send(
-        "decorate",
-        { group, action: "clear", decoration: undefined },
-        track(),
-      );
-      for (const item of matching) {
-        msg.send("decorate", item, track());
-      }
+    if (previous && !previous.clean) {
+      // Unknown or in-flight contents require a full resync.
+      send({ group, action: "clear", decoration: undefined });
+      for (const item of matching) send(item);
     } else {
       for (const id of state.applied.keys()) {
         if (!desired.has(id)) {
-          msg.send(
-            "decorate",
-            {
-              group,
-              action: "remove",
-              decoration: { id },
-            },
-            track(),
-          );
+          send({ group, action: "remove", decoration: { id } });
         }
       }
       for (const item of matching) {
@@ -1189,20 +1185,19 @@ export function pushDecorationsToFrames(
         const signature = desired.get(id)!;
         if (state.applied.get(id) === signature) continue;
         const action = state.applied.has(id) ? "update" : "add";
-        msg.send("decorate", { ...item, action }, track());
+        send({ ...item, action });
       }
     }
-
-    synced.push({ state, desired, acked, settled: false });
   }
 
-  if (reachableTargets === 0) return Promise.resolve(false);
+  if (synced.length === 0) return Promise.resolve(false);
   return new Promise((resolve) => {
     const started = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       for (const frame of synced) {
         if (frame.settled) continue;
-        if (frame.acked.every((ack) => ack.ok)) {
+        if (frame.pending === 0) {
           const { state, desired } = frame;
           state.applied = desired;
           state.clean = true;
@@ -1217,8 +1212,15 @@ export function pushDecorationsToFrames(
         }
         resolve(false);
       } else {
-        setTimeout(check, 120);
+        timer = setTimeout(check, 120);
+        return;
       }
+      onAllAcknowledged = undefined;
+    };
+    // Arm only after dispatch: synchronous replies can temporarily reach zero.
+    onAllAcknowledged = () => {
+      clearTimeout(timer);
+      check();
     };
     check();
   });
