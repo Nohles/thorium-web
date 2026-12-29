@@ -7,20 +7,12 @@ import styles from "./assets/styles/thorium-web.audioPage.module.css";
 import { useI18n } from "@/i18n/useI18n";
 import { useAppSelector } from "@/lib/hooks";
 
-import { chapterIndexAt, formatTimeLeft } from "../controls/progressScope";
+import { formatTimeLeft } from "../controls/progressScope";
 import { useReaderNavigation } from "../../Reader/ReaderNavigationContext";
 import { useAudioClock, type AudioChapterRow } from "./audioClock";
 import { BookmarkIcon } from "./icons";
+import { markedChapters } from "./markedChapters";
 import { useAudioPage } from "./pageContext";
-
-const trackPath = (href: string) => {
-  const path = href.split(/[?#]/)[0];
-  try {
-    return decodeURI(path);
-  } catch {
-    return path;
-  }
-};
 
 /** Chapters holding a saved place. A bookmark's href may be absolute or relative. */
 const useMarkedChapters = () => {
@@ -28,17 +20,7 @@ const useMarkedChapters = () => {
   const bookmarks = useReaderNavigation().audioPage?.bookmarks;
   const book = useAudioClock(clock, snapshot => snapshot.book);
   const chapters = useAudioClock(clock, snapshot => snapshot.chapters);
-  return useMemo(() => {
-    const marked = new Set<number>();
-    if (!bookmarks?.length) return marked;
-    const tracks = (book?.tracks ?? []).map(track => trackPath(track.href));
-    for (const { href, seconds } of bookmarks) {
-      const wanted = trackPath(href);
-      const index = tracks.findIndex(track => track === wanted || track.endsWith(`/${ wanted }`) || wanted.endsWith(`/${ track }`));
-      if (index >= 0) marked.add(chapterIndexAt(chapters, book!.offsets[index] + seconds));
-    }
-    return marked;
-  }, [bookmarks, book, chapters]);
+  return useMemo(() => markedChapters(book, chapters, bookmarks), [bookmarks, book, chapters]);
 };
 
 const Playing = () => <span className={ styles.playing } aria-hidden="true"><i /><i /><i /></span>;
