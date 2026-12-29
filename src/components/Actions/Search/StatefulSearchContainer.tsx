@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import type { Locator } from "@readium/shared";
 import { Button } from "react-aria-components";
 import { ThActionsKeys } from "@/preferences/models";
 import { StatefulActionContainerProps } from "../models/actions";
@@ -14,10 +13,8 @@ import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { setPendingSearchQuery } from "@/lib/readerReducer";
 import { useReaderNavigation } from "../../Reader/ReaderNavigationContext";
 import { usePublicationSearchSession } from "./PublicationSearchProvider";
+import { SearchResultRows } from "./SearchResultRows";
 import { useOpenSearchMatch, useSetSearchOpen } from "./useOpenSearchMatch";
-
-const resultKey = (locator: Locator, index: number) =>
-  `${locator.href}-${locator.locations.position ?? locator.locations.progression ?? index}`;
 
 export const StatefulSearchContainer = ({
   triggerRef,
@@ -188,24 +185,11 @@ export const StatefulSearchContainer = ({
 
       {search.locators.length > 0 ? (
         <div className={ searchStyles.results } ref={ resultsRef } role="group" aria-label="Search results">
-          {search.locators.map((locator, index) => (
-            <Button
-              key={ resultKey(locator, index) }
-              className={ searchStyles.result }
-              aria-current={ index === activeIndex ? "true" : undefined }
-              onPress={ () => void openMatch(index) }
-            >
-              <span className={ searchStyles.resultMeta }>
-                <span>{locator.title || `Result ${index + 1}`}</span>
-                {locator.locations.position ? <span>Position {locator.locations.position}</span> : null}
-              </span>
-              <span className={ searchStyles.snippet }>
-                <span>{locator.text?.before}</span>
-                <mark>{locator.text?.highlight}</mark>
-                <span>{locator.text?.after}</span>
-              </span>
-            </Button>
-          ))}
+          <SearchResultRows
+            locators={ search.locators }
+            activeIndex={ activeIndex }
+            openMatch={ openMatch }
+          />
           {search.nextHref ? (
             <Button
               className={ searchStyles.loadMore }
