@@ -75,10 +75,16 @@ export function preserveComicVerticalAnchor(
     const atEnd = root.scrollTop + viewport >= root.scrollHeight - 1;
     const page = current ?? centeredPage();
     const rect = page?.getBoundingClientRect();
-    // A chapter's Finished panel can occupy the entire viewport below
-    // the last image. The image still owns the end-of-chapter position.
-    if (!page || !rect?.height || rect.top > center || (!atEnd && rect.bottom < center)) {
+    if (!page || !rect?.height || rect.top > center) {
       remember();
+      return;
+    }
+    // The center is past this page: between two pages, or on the Finished panel
+    // that fills the viewport below the last one. The panel's buttons show long
+    // before the scroller reaches its very end, so the page is read from here on.
+    if (!atEnd && rect.bottom < center) {
+      remember();
+      if (scrolled && !aligning()) onScroll?.({ page, fraction: 1 });
       return;
     }
     const fraction = atStart ? 0 : atEnd ? 1 : (center - rect.top) / rect.height;
