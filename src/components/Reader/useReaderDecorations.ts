@@ -120,6 +120,16 @@ export function useReaderDecorations({
   activationRef.current = onDecorationActivated;
   const nativeActivationEnabled = Boolean(onDecorationActivated);
   const hasDecorations = decorations !== undefined;
+  // Native hit targets use a fixed transparent style. Reconnecting on a tint
+  // edit would remove and rebuild every range while cleanup is still in flight.
+  const activationSignature = useMemo(
+    () => nativeActivationEnabled
+      ? JSON.stringify(decorations?.map(({ id, locator, extras, activation }) =>
+          [id, locator, extras, activation],
+        ))
+      : undefined,
+    [decorations, nativeActivationEnabled],
+  );
 
   useEffect(() => {
     if (!getNavigator || !hasDecorations) return;
@@ -273,5 +283,5 @@ export function useReaderDecorations({
       clearInterval(interval);
       disconnect();
     };
-  }, [getNavigator, hasDecorations, nativeActivationEnabled, signature]);
+  }, [getNavigator, hasDecorations, nativeActivationEnabled, activationSignature]);
 }
