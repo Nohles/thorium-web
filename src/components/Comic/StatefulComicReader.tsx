@@ -86,6 +86,7 @@ import {
 } from "./lib/comicChapters";
 import {
   buildComicArchiveChapters,
+  buildSeriesSegments,
   isComicArchivePosition,
   isComicArchiveSeriesManifest,
   makeChapterTocLink,
@@ -162,20 +163,6 @@ const getChapterImages = (
         },
       };
     });
-};
-
-const buildSeriesSegments = (chapters: ComicArchiveChapter[], pages: ComicPage[]) => {
-  const segments = [];
-  for (const chapter of chapters) {
-    const chapterPages = pages.filter((page) => page.archive?.chapterIndex === chapter.index);
-    if (chapterPages.length === 0) continue;
-    segments.push({
-      title: chapter.title,
-      startIndex: chapterPages[0]!.index,
-      endIndex: chapterPages[chapterPages.length - 1]!.index,
-    });
-  }
-  return segments;
 };
 
 const normalizeHref = (href: string) => {
