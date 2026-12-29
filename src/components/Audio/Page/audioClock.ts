@@ -10,6 +10,7 @@ import {
   type AudioBookClock,
   type AudioBookClockNavigator,
   type AudioProgressChapter,
+  type AudioTimelineItemLike,
 } from "../controls/progressScope";
 
 /** How often the page looks at the player's time. */
@@ -33,6 +34,16 @@ export interface AudioClockStore {
 
 const EMPTY: AudioClockSnapshot = { book: null, chapters: [], chapterIndex: -1, position: 0, total: 0 };
 
+// A measured length overrides only the playing track. Reuse the chapter
+// starts only when both clocks use the manifest lengths throughout.
+function switchTrack(book: AudioBookClock, href: string, duration: number, time: number): AudioBookClock | null {
+  const { tracks, links } = book;
+  if (tracks.some((track, index) => track.duration !== links[index].duration)) return null;
+  const target = tracks.findIndex(track => track.href === href);
+  if (target < 0 || (duration > 0 && duration !== tracks[target].duration)) return null;
+  return { ...book, trackIndex: target, position: book.offsets[target] + time };
+}
+
 /**
  * Follows the navigator, whose time moves without a state change. The chapter
  * list is only rebuilt when the track or its length changes, so a folder with
@@ -41,6 +52,7 @@ const EMPTY: AudioClockSnapshot = { book: null, chapters: [], chapterIndex: -1, 
 export const createAudioClock = (media: AudioBookClockNavigator): AudioClockStore => {
   let snapshot = EMPTY;
   let timeline: unknown;
+  let timelineItems: AudioTimelineItemLike[] | undefined;
   let href: string | undefined;
   let duration = -1;
   const listeners = new Set<() => void>();
@@ -55,10 +67,16 @@ export const createAudioClock = (media: AudioBookClockNavigator): AudioClockStor
       const position = book ? book.offsets[book.trackIndex] + time : time;
       return { book, chapters, total, position, chapterIndex: chapterIndexAt(chapters, position) };
     }
+    // Readium replaces items when the timeline depth changes.
+    const reused = snapshot.book && nextTimeline === timeline && nextTimeline?.items === timelineItems &&
+      nextHref !== undefined && nextHref !== href
+      ? switchTrack(snapshot.book, nextHref, nextDuration, time)
+      : null;
     timeline = nextTimeline;
+    timelineItems = nextTimeline?.items;
     href = nextHref;
     duration = nextDuration;
-    const book = audioBookClock(media);
+    const book = reused ?? audioBookClock(media);
     if (book) {
       return { book, chapters: book.chapters, total: book.total, position: book.position, chapterIndex: chapterIndexAt(book.chapters, book.position) };
     }
