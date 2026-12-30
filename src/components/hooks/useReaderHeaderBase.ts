@@ -16,6 +16,7 @@ import { useIsScroll } from "@/hooks";
 import { useNavigator } from "@/core/Navigator";
 
 import { useReaderNavigation } from "../Reader/ReaderNavigationContext";
+import { arrangeHeaderItems, headerLayoutKeys } from "../Reader/headerLayout";
 import { getHeaderActionItemTrigger } from "../Actions/HeaderActionItem/StatefulHeaderActionItemTrigger";
 import { CollapsiblePref, ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 
@@ -27,7 +28,7 @@ export const useReaderHeaderBase = (actionKeys: string[]) => {
   const { t } = useI18n();
   const { actionsComponentsMap } = usePlugins();
   const { publication } = useNavigator();
-  const { headerActionItems, search } = useReaderNavigation();
+  const { headerActionItems, headerLayout, search } = useReaderNavigation();
 
   const overflowMap = useAppSelector(state => state.actions.overflow);
   const isScroll = useIsScroll();
@@ -86,7 +87,7 @@ export const useReaderHeaderBase = (actionKeys: string[]) => {
       });
     }
 
-    return actionsItems.filter(item => {
+    const available = actionsItems.filter(item => {
       if (headerActionItems?.some((entry) => entry.id === item.key)) return true;
       if (item.key === ThActionsKeys.jumpToPosition) {
         return isPositionsListValid(positionsList);
@@ -99,20 +100,21 @@ export const useReaderHeaderBase = (actionKeys: string[]) => {
       }
       return true;
     });
-  }, [actionKeys, actionsComponentsMap, positionsList, publication, headerActionItems, search]);
+    return headerLayout ? arrangeHeaderItems(available, headerLayout) : available;
+  }, [actionKeys, actionsComponentsMap, positionsList, publication, headerActionItems, headerLayout, search]);
 
-  /** Adds collapsibility entries for host header items so the bar can triage them. */
+  /** Adds collapsibility entries for host header items and the host's layout so the bar can triage them. */
   const withHeaderActionItemPrefs = useCallback(<T extends CollapsiblePref>(prefs: T): T => {
-    if (!headerActionItems?.length) return prefs;
+    if (!headerActionItems?.length && !headerLayout) return prefs;
     const keys = { ...prefs.keys };
-    headerActionItems.forEach((item) => {
+    headerActionItems?.forEach((item) => {
       keys[item.id] = {
         visibility: item.visibility ?? ThCollapsibilityVisibility.always,
         collapsePriority: item.collapsePriority,
       };
     });
-    return { ...prefs, keys };
-  }, [headerActionItems]);
+    return { ...prefs, keys: headerLayout ? headerLayoutKeys(keys, headerLayout) : keys };
+  }, [headerActionItems, headerLayout]);
 
   useEffect(() => {
     if (isImmersive) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { type CSSProperties } from "react";
 
 import { ActionKeyType } from "@/preferences";
 import { ThLayoutUI, ThRunningHeadFormat } from "@/preferences/models";
@@ -39,7 +39,11 @@ export const StatefulReaderHeader = ({
   } = useReaderHeaderBase(actionKeys);
 
   const { preferences } = usePreferences();
-  const { headerActions, sources } = useReaderNavigation();
+  const { headerActions, headerLayout, sources } = useReaderNavigation();
+  const actionItems = listActionItems();
+  const menu = headerLayout?.menu ?? [];
+  const barCount = actionItems.filter(({ key }) => !menu.includes(key)).length;
+  const buttonCount = headerLayout ? barCount + (barCount < actionItems.length ? 1 : 0) : undefined;
 
   return (
     <>
@@ -56,6 +60,7 @@ export const StatefulReaderHeader = ({
         aria-label={ t("reader.app.header.label") }
         onMouseEnter={ setHover }
         onMouseLeave={ removeHover }
+        style={ buttonCount ? { "--th-reader-header-buttons": buttonCount } as CSSProperties : undefined }
         { ...focusWithinProps }
       >
         { preferences.theming.header?.backLink && <StatefulBackLink className={ readerHeaderStyles.backlinkWrapper } /> }
@@ -71,7 +76,7 @@ export const StatefulReaderHeader = ({
           ) : null }
           <StatefulCollapsibleActionsBar
             id="reader-header-overflowMenu"
-            items={ listActionItems() }
+            items={ actionItems }
             prefs={ withHeaderActionItemPrefs({ ...preferences.actions, displayOrder: actionsOrder }) }
             className={ readerHeaderStyles.actionsWrapper }
             aria-label={ t("reader.app.header.actions") }
