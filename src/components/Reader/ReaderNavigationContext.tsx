@@ -4,6 +4,7 @@ import { createContext, useContext, type ComponentType, type ReactNode, type SVG
 import type { Locator } from "@readium/shared";
 import type { PublicationSearchPage } from "../Actions/Search/searchPublication";
 import type { ReaderAudioPage } from "../Audio/Page/models";
+import type { ReaderHeaderLayout } from "./headerLayout";
 import type { ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 
 export type ComicContinueElsewhereAction = {
@@ -134,6 +135,12 @@ export interface ReaderNavigation {
    */
   headerActionItems?: ReaderHeaderActionItem[];
   /**
+   * Which header buttons show, in what order, and which stay in the overflow
+   * menu, covering `headerActionItems` and the built-in actions alike. Without
+   * it both keep their own order and visibility. May change while reading.
+   */
+  headerLayout?: ReaderHeaderLayout;
+  /**
    * Application-owned bar rendered in place of the built-in footer (progression
    * and pagination). It sits in the layout flow, so the publication is sized
    * above it, and it stays visible in immersive mode.
@@ -157,6 +164,8 @@ export type {
   ReaderAudioTheme,
   ReaderAudioThemes,
 } from "../Audio/Page/models";
+
+export type { ReaderHeaderLayout } from "./headerLayout";
 
 const ReaderNavigationContext = createContext<ReaderNavigation>({});
 
