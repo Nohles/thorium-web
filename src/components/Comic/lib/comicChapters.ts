@@ -10,8 +10,6 @@ export const normalizeHrefPath = (href: string): string => {
   return path;
 };
 
-const linkPathsMatch = (a: string, b: string) => normalizeHrefPath(a) === normalizeHrefPath(b);
-
 export type ComicChapterSegment = {
   /** Display title for this chapter */
   title: string;
@@ -29,11 +27,6 @@ const walkTocLinks = (items: Link[] | undefined, out: Link[]): void => {
       walkTocLinks(link.children.items, out);
     }
   }
-};
-
-const pageIndexForTocHref = (pages: ComicPage[], tocHref: string): number => {
-  const idx = pages.findIndex((p) => linkPathsMatch(p.href, tocHref));
-  return idx;
 };
 
 /**
@@ -54,10 +47,20 @@ export function buildComicChapterSegments(
   const startTitleByIndex = new Map<number, string>();
   const startIndicesFromToc = new Set<number>();
 
+  // Scan only as far as needed, keeping the first match for repeated or out-of-order links.
+  const firstPageByPath = new Map<string, number>();
+  let nextPage = 0;
   for (const link of flatToc) {
     if (link.templated) continue;
-    const idx = pageIndexForTocHref(pages, link.href);
-    if (idx < 0) continue;
+    const path = normalizeHrefPath(link.href);
+    let idx = firstPageByPath.get(path);
+    while (idx === undefined && nextPage < pages.length) {
+      const index = nextPage++;
+      const pagePath = normalizeHrefPath(pages[index]!.href);
+      if (!firstPageByPath.has(pagePath)) firstPageByPath.set(pagePath, index);
+      if (pagePath === path) idx = index;
+    }
+    if (idx === undefined) continue;
     startIndicesFromToc.add(idx);
     const title = typeof link.title === "string" && link.title.trim() ? link.title.trim() : undefined;
     if (title && !startTitleByIndex.has(idx)) {
