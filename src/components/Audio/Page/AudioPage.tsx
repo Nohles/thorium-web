@@ -248,8 +248,8 @@ export const AudioPage = ({ publication, coverUrl, palette, hasGlow, containerRe
               </a>
             ) : null }
             <div className={ styles.topEnd }>
-              { hasChapters ? panelButton(CHAPTERS, t("audio.page.chapters"), <ListIcon />) : null }
               { panels.map(({ id, label, Icon }) => panelButton(id, label, <Icon aria-hidden="true" />)) }
+              { hasChapters ? panelButton(CHAPTERS, t("audio.page.chapters"), <ListIcon />) : null }
               <AudioSettingsMenu coverUrl={ coverUrl } />
               <AudioMoreMenu isOpen={ moreOpen } onOpenChange={ setMoreOpen } />
               { headerActions }

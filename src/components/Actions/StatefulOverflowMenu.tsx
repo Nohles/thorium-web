@@ -6,7 +6,7 @@ const MENU_DEPENDENCIES = ["Trigger"];
 
 import overflowMenuStyles from "./assets/styles/thorium-web.overflow.module.css";
 
-import MenuIcon from "./assets/icons/more_vert.svg";
+import MenuIcon from "./assets/icons/more_horiz.svg";
 
 import { ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 import { ThMenu } from "@/core/Components/Menu/ThMenu";

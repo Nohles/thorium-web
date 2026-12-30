@@ -1,7 +1,6 @@
 "use client";
 
-import LetterIcon from "./assets/icons/match_case.svg";
-import TuneIcon from "./assets/icons/instant_mix.svg";
+import TuneIcon from "./assets/icons/tune.svg";
 
 import { StatefulActionTriggerProps } from "../models/actions";
 import { ThActionsKeys } from "@/preferences/models";
@@ -42,7 +41,7 @@ export const StatefulSettingsTrigger = ({ variant }: StatefulActionTriggerProps)
     { (variant && variant === ThActionsTriggerVariant.menu)
       ? <StatefulOverflowMenuItem
           label={ isAudio ? t("reader.playback.preferences.audio.title") : t("reader.preferences.title") }
-          SVGIcon={ isAudio ? TuneIcon : LetterIcon }
+          SVGIcon={ TuneIcon }
           shortcut={ preferences.actionsKeys[ThActionsKeys.settings].shortcut }
           id={ ThActionsKeys.settings }
           onAction={ () => setOpen(!actionState?.isOpen) }
@@ -55,10 +54,7 @@ export const StatefulSettingsTrigger = ({ variant }: StatefulActionTriggerProps)
           shortcut={ preferences.actionsKeys[ThActionsKeys.settings].shortcut }
           onPress={ () => setOpen(!actionState?.isOpen) }
         >
-          { isAudio 
-            ? <TuneIcon aria-hidden="true" focusable="false" />
-            : <LetterIcon aria-hidden="true" focusable="false" />
-          }
+          <TuneIcon aria-hidden="true" focusable="false" />
         </StatefulActionIcon>
     }
     </>

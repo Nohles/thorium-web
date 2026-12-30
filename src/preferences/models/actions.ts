@@ -139,8 +139,9 @@ export const defaultSettingsAction: ThActionsTokens = {
 
 export const defaultFullscreenAction: ThActionsTokens = {
   visibility: ThCollapsibilityVisibility.partially,
-  // First built-in action to give up its slot when the header runs short.
-  collapsePriority: -1,
+  // Gives up its slot after Search and before Dictionary. Hosts can slot their
+  // own header items around these.
+  collapsePriority: -2,
   shortcut: null
 }
 
@@ -191,6 +192,8 @@ export const defaultTocAction: ThActionsTokens = {
 
 export const defaultSearchAction: ThActionsTokens = {
   visibility: ThCollapsibilityVisibility.partially,
+  // First built-in action to move into the More menu when the header runs short.
+  collapsePriority: -3,
   shortcut: {
     label: "F",
     keyCombos: [

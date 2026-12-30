@@ -54,13 +54,15 @@
 }
 
 .searchIcon svg {
-  fill: var(--th-theme-subdue);
+  color: var(--th-theme-subdue);
+  fill: currentColor;
   width: var(--th-icon-size, 24px);
   height: var(--th-icon-size, 24px);
 }
 
 .clearButton svg {
-  fill: var(--th-theme-text);
+  color: var(--th-theme-text);
+  fill: currentColor;
   width: var(--th-icon-size, 24px);
   height: var(--th-icon-size, 24px);
 }

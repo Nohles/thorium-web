@@ -6,8 +6,6 @@ import { StatefulActionTriggerProps } from "../models/actions";
 import { ThActionsTriggerVariant } from "@/core/Components/Actions/ThActionsBar";
 import { ThCollapsibilityVisibility } from "@/core/Components/Actions/hooks/useCollapsibility";
 
-import readerSharedUI from "../../assets/styles/thorium-web.button.module.css";
-
 import { StatefulOverflowMenuItem } from "../Triggers/StatefulOverflowMenuItem";
 import { StatefulActionIcon } from "../Triggers/StatefulActionIcon";
 
@@ -37,7 +35,6 @@ const HeaderActionItemTrigger = ({ id, variant }: StatefulActionTriggerProps & {
 
   return (
     <StatefulActionIcon
-      className={ readerSharedUI.iconCompSm }
       visibility={ item.visibility ?? ThCollapsibilityVisibility.always }
       aria-label={ label }
       aria-pressed={ isActive === undefined ? undefined : isActive }

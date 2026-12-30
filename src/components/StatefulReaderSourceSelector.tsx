@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from "react-aria-components";
 
-import ArrowDropDownIcon from "@/core/Components/Settings/ThDropdown/assets/icons/arrow_drop_down.svg";
+import ArrowDropDownIcon from "@/core/Components/Settings/ThDropdown/assets/icons/unfold_more.svg";
 
 import sourceSelectorStyles from "./assets/styles/thorium-web.reader.sourceSelector.module.css";
 
