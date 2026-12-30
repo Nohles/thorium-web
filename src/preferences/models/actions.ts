@@ -122,8 +122,12 @@ export const defaultSettingsAction: ThActionsTokens = {
     }
   },
   docked: {
-    dockable: ThDockingTypes.none,
-    width: 340
+    dockable: ThDockingTypes.both,
+    dragIndicator: false,
+    // Docking opens at the smallest width, so that is the one to design for.
+    width: 388,
+    minWidth: 372,
+    maxWidth: 480
   },
   snapped: {
     scrim: true,

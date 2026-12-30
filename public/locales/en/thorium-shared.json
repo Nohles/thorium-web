@@ -286,9 +286,9 @@
             },
             "themes": {
                 "auto": "Auto",
-                "contrast1": "Contrast 1",
-                "contrast2": "Contrast 2",
-                "contrast3": "Contrast 3",
+                "contrast1": "Yellow",
+                "contrast2": "Navy",
+                "contrast3": "Mint",
                 "dark": "Dark",
                 "gray": "Gray",
                 "light": "Light",

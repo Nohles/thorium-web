@@ -13,6 +13,7 @@ import readerReducer, { setReaderProfile } from "@/lib/readerReducer";
 import themeReducer from "@/lib/themeReducer";
 import { ReaderNavigationProvider } from "../../Reader/ReaderNavigationContext";
 import { PublicationSearchProvider, useSearchMatchDecorations, usePublicationSearchSession } from "./PublicationSearchProvider";
+import { SearchResultRows } from "./SearchResultRows";
 import { SearchResultControls } from "./SearchResultControls";
 import { useOpenSearchMatch } from "./useOpenSearchMatch";
 
@@ -39,7 +40,7 @@ const match = (id: number) => new Locator({
   text: new LocatorText({ before: "the ", highlight: "word", after: "." }),
 });
 
-async function mount(host: Partial<ReaderSearch>) {
+async function mountRoot() {
   const { window } = new JSDOM("<div id='root'></div>", { url: "https://reader.invalid/", pretendToBeVisual: true });
   const values: Record<string, unknown> = {
     window, document: window.document, navigator: window.navigator,
@@ -51,6 +52,13 @@ async function mount(host: Partial<ReaderSearch>) {
   for (const [key, value] of Object.entries(values))
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   const { createRoot } = await import("react-dom/client");
+  const container = document.getElementById("root")!;
+  root = createRoot(container);
+  return { container, window };
+}
+
+async function mount(host: Partial<ReaderSearch>) {
+  const { container, window } = await mountRoot();
   const store = configureStore({ reducer: { actions: actionsReducer, reader: readerReducer, theming: themeReducer } });
   store.dispatch(setReaderProfile("epub"));
   const current = {} as {
@@ -64,8 +72,6 @@ async function mount(host: Partial<ReaderSearch>) {
     current.decorations = useSearchMatchDecorations(undefined);
     return null;
   }
-  const container = document.getElementById("root")!;
-  root = createRoot(container);
   const render = (search: Partial<ReaderSearch>) => act(async () => root!.render(
     <Provider store={ store }>
       <NavigatorProvider mediaNavigator={ {} as never }>
@@ -145,4 +151,41 @@ test("results are dropped when what is searched changes, not on every host rende
   await render({ scope: "chapter-2", search });
   expect(current.session.activeIndex).toBeNull();
   expect(current.session.locators).toEqual([]);
+});
+
+test("unchanged search rows skip rendering but follow the latest callback, selection and results", async () => {
+  const { container } = await mountRoot();
+  const title = mock(() => "Chapter one");
+  const first = match(1);
+  Object.defineProperty(first, "title", { get: title });
+  const locators = [first, match(2)];
+  const open = mock(() => undefined);
+  const replacement = mock(() => undefined);
+  const render = (items: Locator[], activeIndex: number | null, openMatch: (index: number) => void) =>
+    act(async () => root!.render(
+      <SearchResultRows locators={ items } activeIndex={ activeIndex } openMatch={ openMatch } />,
+    ));
+
+  await render(locators, null, open);
+  expect(container.textContent).toContain("Chapter one");
+  const buttons = container.querySelectorAll("button");
+  expect(buttons).toHaveLength(2);
+  title.mockClear();
+  await render(locators, null, open);
+  expect(title).not.toHaveBeenCalled();
+
+  await render(locators, null, replacement);
+  await act(async () => buttons[1].click());
+  expect(replacement).toHaveBeenCalledWith(1);
+  expect(open).not.toHaveBeenCalled();
+
+  await render(locators, 1, replacement);
+  expect(buttons[1].getAttribute("aria-current")).toBe("true");
+  await render([...locators, match(3)], 1, replacement);
+  expect(container.querySelectorAll("button")).toHaveLength(3);
+  await render([match(1), match(2), match(3)], 1, replacement);
+  expect(container.textContent).toContain("Result 1");
+  expect(container.textContent).not.toContain("Chapter one");
+  await render([], null, replacement);
+  expect(container.childElementCount).toBe(0);
 });

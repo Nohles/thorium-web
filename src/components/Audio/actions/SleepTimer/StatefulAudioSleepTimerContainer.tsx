@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Button } from "react-aria-components";
 import { FocusScope } from "react-aria";
@@ -12,9 +12,9 @@ import { StatefulActionContainerProps } from "../../../Actions/models/actions";
 
 import timerStyles from "./assets/styles/thorium-web.sleepTimer.module.css";
 
-import { useNavigator } from "@/core/Navigator";
 import { useAudioPreferences } from "@/preferences/hooks/useAudioPreferences";
 import { useI18n } from "@/i18n/useI18n";
+import { useSleepTimerCountdown } from "../../Hooks/useSleepTimerCountdown";
 import { useDocking } from "../../../Docking/hooks/useDocking";
 import { StatefulSheetWrapper } from "@/components/Sheets/StatefulSheetWrapper";
 
@@ -34,7 +34,6 @@ export const StatefulAudioSleepTimerContainer = ({ triggerRef, placement = "top"
   const remainingSeconds = useAppSelector(state => state.player.sleepTimer.remainingSeconds);
   const onTrackEnd = useAppSelector(state => state.player.sleepTimer.onTrackEnd);
   const onFragmentEnd = useAppSelector(state => state.player.sleepTimer.onFragmentEnd);
-  const playerStatus = useAppSelector(state => state.player.status);
   const dispatch = useAppDispatch();
 
   const { t } = useI18n();
@@ -52,24 +51,11 @@ export const StatefulAudioSleepTimerContainer = ({ triggerRef, placement = "top"
   };
 
   const { preferences } = useAudioPreferences();
-  const { pause } = useNavigator().media;
 
   const config = preferences.settings.keys[ThAudioKeys.sleepTimer];
   const variant = config.variant;
 
-  useEffect(() => {
-    if (remainingSeconds === null) return;
-    if (remainingSeconds <= 0) {
-      pause();
-      dispatch(setSleepTimerRemainingSeconds(null));
-      return;
-    }
-    if (playerStatus !== "playing") return;
-    const id = setTimeout(() => {
-      dispatch(setSleepTimerRemainingSeconds(remainingSeconds - 1));
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [remainingSeconds, playerStatus, pause, dispatch]);
+  useSleepTimerCountdown();
 
   const handleCancel = useCallback(() => {
     dispatch(setSleepTimerRemainingSeconds(null));

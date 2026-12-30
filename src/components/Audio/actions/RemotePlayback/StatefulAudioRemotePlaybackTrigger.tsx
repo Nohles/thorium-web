@@ -1,7 +1,5 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-
 import CastIcon from "./assets/icons/cast.svg";
 import CastConnectedIcon from "./assets/icons/cast_connected.svg";
 import CastWarningIcon from "./assets/icons/cast_warning.svg";
@@ -12,55 +10,16 @@ import { StatefulOverflowMenuItem } from "../../../Actions/Triggers/StatefulOver
 import { StatefulActionTriggerProps } from "../../../Actions/models/actions";
 import { ThActionsTriggerVariant } from "@/core/Components/Actions/ThActionsBar";
 
-import { useNavigator } from "@/core/Navigator";
 import { useAudioPreferences } from "@/preferences/hooks/useAudioPreferences";
 import { useI18n } from "@/i18n/useI18n";
-
-import { useAppDispatch, useAppSelector } from "@/lib/hooks";
-import { setRemotePlaybackState } from "@/lib/playerReducer";
+import { useRemotePlayback } from "../../Hooks/useRemotePlayback";
 
 export const StatefulAudioRemotePlaybackTrigger = ({ variant }: StatefulActionTriggerProps) => {
   const { t } = useI18n();
   const { preferences } = useAudioPreferences();
-  const dispatch = useAppDispatch();
+  const { isAvailable, state: remotePlaybackState, prompt: handlePress } = useRemotePlayback();
 
-  const remotePlaybackState = useAppSelector(state => state.player.remotePlaybackState);
-  const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
-  const watchIdRef = useRef<number | undefined>(undefined);
-
-  const { remotePlayback } = useNavigator().media;
-
-  useEffect(() => {
-    if (!remotePlayback) return;
-
-    remotePlayback.watchAvailability((available) => {
-      setIsAvailable(available);
-    }).then((id) => {
-      watchIdRef.current = id;
-    }).catch(() => {
-      // API not supported or disableRemotePlayback is set — always show
-      setIsAvailable(true);
-    });
-
-    return () => {
-      if (watchIdRef.current !== undefined) {
-        remotePlayback.cancelWatchAvailability(watchIdRef.current);
-      }
-    };
-  }, [remotePlayback]);
-
-  const handlePress = useCallback(async () => {
-    if (!remotePlayback) return;
-    try {
-      await remotePlayback.prompt();
-    } catch (err: unknown) {
-      if (err instanceof DOMException && (err.name === "AbortError" || err.name === "NotAllowedError")) return;
-      dispatch(setRemotePlaybackState("error"));
-    }
-  }, [remotePlayback, dispatch]);
-
-  if (preferences.contentProtection?.disableRemotePlayback) return null;
-  if (!remotePlayback || isAvailable === false) return null;
+  if (!isAvailable) return null;
 
   const isConnected = remotePlaybackState === "connected" || remotePlaybackState === "connecting";
   const isError = remotePlaybackState === "error";

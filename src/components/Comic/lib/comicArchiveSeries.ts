@@ -1,5 +1,6 @@
 import { Link, Locator, Manifest, Publication } from "@readium/shared";
 
+import type { ComicChapterSegment } from "./comicChapters";
 import { defaultComicLabels, type ComicLabels } from "./comicLabels";
 
 export const COMIC_ARCHIVE_MEDIA_TYPES = new Set([
@@ -36,6 +37,28 @@ export type ComicPositionListDocument = {
   total?: number;
   positions?: unknown[];
   currentChapter?: unknown;
+};
+
+export const buildSeriesSegments = (
+  chapters: ComicArchiveChapter[],
+  pages: { index: number; archive?: Pick<ComicArchivePageIdentity, "chapterIndex"> }[]
+): ComicChapterSegment[] => {
+  const ranges = new Map<number, { startIndex: number; endIndex: number }>();
+  // Use encounter order, even when page indices are nonsequential.
+  pages.forEach(({ index, archive }) => {
+    // Map keys match NaN to itself, unlike the original strict index comparison.
+    if (!archive || Number.isNaN(archive.chapterIndex)) return;
+    const range = ranges.get(archive.chapterIndex);
+    if (range) range.endIndex = index;
+    else ranges.set(archive.chapterIndex, { startIndex: index, endIndex: index });
+  });
+
+  const segments: ComicChapterSegment[] = [];
+  for (const chapter of chapters) {
+    const range = ranges.get(chapter.index);
+    if (range) segments.push({ title: chapter.title, ...range });
+  }
+  return segments;
 };
 
 const walkLinks = (links: Link[] | undefined, callback: (link: Link) => void) => {

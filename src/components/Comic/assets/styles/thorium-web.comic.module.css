@@ -336,20 +336,17 @@
   pointer-events: none;
 }
 
-.tapZoneCell {
-  border: 1px solid color-mix(in srgb, var(--th-theme-text, #fff) 5%, transparent);
-}
-
+/* The same colors as the tap zone pictures in the settings panel. */
 .tapZoneCell[data-action="prev"] {
-  background: rgb(255 80 80 / 18%);
+  background: rgb(111 168 220 / 38%);
 }
 
 .tapZoneCell[data-action="next"] {
-  background: rgb(80 180 255 / 18%);
+  background: rgb(232 184 107 / 38%);
 }
 
 .tapZoneCell[data-action="toggle"] {
-  background: rgb(90 255 120 / 16%);
+  background: rgb(154 145 138 / 26%);
 }
 
 /* Progress slider: a thin themed rail that grows on hover and keyboard focus */

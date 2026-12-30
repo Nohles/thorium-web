@@ -1,5 +1,6 @@
 "use client";
 
+import { getComicActivePageIndex } from "../lib/comicActivePage";
 import { preserveComicVerticalAnchor } from "../lib/comicVerticalAnchor";
 import { HttpResource, Link, Publication } from "@readium/shared";
 import {
@@ -1134,52 +1135,6 @@ const ComicChapterBoundaryPage = ({
   );
 };
 
-/** Page that contains the viewport center line; if none (gap), closest by page-mid distance. */
-const getActivePageIndexVertical = (root: HTMLDivElement, itemRefs: Map<number, HTMLDivElement>): number => {
-  const rootRect = root.getBoundingClientRect();
-  const yMid = rootRect.top + rootRect.height / 2;
-  const ordered = [...itemRefs.entries()].sort((a, b) => a[0] - b[0]);
-  for (const [idx, el] of ordered) {
-    const r = el.getBoundingClientRect();
-    if (r.top <= yMid && r.bottom >= yMid) return idx;
-  }
-  let bestIdx = ordered[0]?.[0] ?? 0;
-  let bestDist = Infinity;
-  itemRefs.forEach((el, idx) => {
-    const r = el.getBoundingClientRect();
-    const pageMid = r.top + r.height / 2;
-    const dist = Math.abs(pageMid - yMid);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestIdx = idx;
-    }
-  });
-  return bestIdx;
-};
-
-/** Same as vertical but for horizontal continuous scroll. */
-const getActivePageIndexHorizontal = (root: HTMLDivElement, itemRefs: Map<number, HTMLDivElement>): number => {
-  const rootRect = root.getBoundingClientRect();
-  const xMid = rootRect.left + rootRect.width / 2;
-  const ordered = [...itemRefs.entries()].sort((a, b) => a[0] - b[0]);
-  for (const [idx, el] of ordered) {
-    const r = el.getBoundingClientRect();
-    if (r.left <= xMid && r.right >= xMid) return idx;
-  }
-  let bestIdx = ordered[0]?.[0] ?? 0;
-  let bestDist = Infinity;
-  itemRefs.forEach((el, idx) => {
-    const r = el.getBoundingClientRect();
-    const pageMid = r.left + r.width / 2;
-    const dist = Math.abs(pageMid - xMid);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestIdx = idx;
-    }
-  });
-  return bestIdx;
-};
-
 /** How long after a chapter change newly mounted pages may still be finding their height. */
 const COMIC_CHAPTER_SETTLE_MS = 600;
 
@@ -1445,9 +1400,9 @@ export const ComicReaderViewport = ({
       if (!edgePage) return;
       idx = edgePage.index;
     } else if (isVerticalScrollMode) {
-      idx = getActivePageIndexVertical(root, itemRefs.current);
+      idx = getComicActivePageIndex(root, itemRefs.current, "vertical", cursorIndex);
     } else if (mode === ComicReadingMode.continuousHorizontal) {
-      idx = getActivePageIndexHorizontal(root, itemRefs.current);
+      idx = getComicActivePageIndex(root, itemRefs.current, "horizontal", cursorIndex);
     } else {
       return;
     }
@@ -1582,7 +1537,7 @@ export const ComicReaderViewport = ({
     }
     return preserveComicVerticalAnchor(
       root,
-      () => itemRefs.current.get(getActivePageIndexVertical(root, itemRefs.current)),
+      () => itemRefs.current.get(getComicActivePageIndex(root, itemRefs.current, "vertical")),
       () => isProgrammaticScrollRef.current || !!stopChapterSettleRef.current,
       initial,
       ({ page, fraction }) => {
