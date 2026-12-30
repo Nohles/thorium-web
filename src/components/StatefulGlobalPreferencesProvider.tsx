@@ -11,7 +11,7 @@ import { RootState } from "@/lib/store";
 
 export const StatefulGlobalPreferencesProvider = ({
   children,
-  initialPreferences = {},
+  initialPreferences,
 }: {
   children: ReactNode;
   initialPreferences?: ThGlobalPreferences;

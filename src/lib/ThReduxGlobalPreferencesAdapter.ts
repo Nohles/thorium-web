@@ -9,22 +9,32 @@ export class ThReduxGlobalPreferencesAdapter implements ThGlobalPreferencesAdapt
   private store: Store<AppState>;
   private listeners: Set<(prefs: ThGlobalPreferences) => void> = new Set();
   private currentPreferences: ThGlobalPreferences;
+  private unsubscribeStore?: () => void;
+  private lastStorePreferences: AppState["globalPreferences"];
 
-  constructor(store: Store<AppState>, initialPreferences: ThGlobalPreferences = {}) {
+  constructor(store: Store<AppState>, initialPreferences?: ThGlobalPreferences) {
     this.store = store;
-    this.currentPreferences = initialPreferences;
-
-    this.store.subscribe(() => {
-      const locale = this.store.getState().globalPreferences?.locale;
-      const next: ThGlobalPreferences = { locale };
-      if (JSON.stringify(next) !== JSON.stringify(this.currentPreferences)) {
-        this.currentPreferences = next;
-        this.notifyListeners(next);
-      }
-    });
+    this.lastStorePreferences = store.getState().globalPreferences;
+    this.currentPreferences = initialPreferences ?? this.lastStorePreferences ?? {};
   }
 
+  private handleStoreChange = () => {
+    this.lastStorePreferences = this.store.getState().globalPreferences;
+    const locale = this.lastStorePreferences?.locale;
+    if (locale !== this.currentPreferences.locale) {
+      this.currentPreferences = { locale };
+      this.notifyListeners(this.currentPreferences);
+    }
+  };
+
   getPreferences(): ThGlobalPreferences {
+    // Catch changes before mount or while detached, keeping explicit initial
+    // preferences if the Redux slice has not changed.
+    const snapshot = this.store.getState().globalPreferences;
+    if (!this.listeners.size && snapshot !== this.lastStorePreferences) {
+      this.lastStorePreferences = snapshot;
+      this.currentPreferences = snapshot ?? {};
+    }
     return { ...this.currentPreferences };
   }
 
@@ -35,12 +45,23 @@ export class ThReduxGlobalPreferencesAdapter implements ThGlobalPreferencesAdapt
   }
 
   subscribe(callback: (prefs: ThGlobalPreferences) => void): void {
+    this.unsubscribeStore ??= this.store.subscribe(this.handleStoreChange);
+    const preferences = this.getPreferences();
     this.listeners.add(callback);
-    callback(this.getPreferences());
+    try {
+      callback(preferences);
+    } catch (error) {
+      this.unsubscribe(callback);
+      throw error;
+    }
   }
 
   unsubscribe(callback: (prefs: ThGlobalPreferences) => void): void {
     this.listeners.delete(callback);
+    if (!this.listeners.size) {
+      this.unsubscribeStore?.();
+      this.unsubscribeStore = undefined;
+    }
   }
 
   private notifyListeners(prefs: ThGlobalPreferences): void {
