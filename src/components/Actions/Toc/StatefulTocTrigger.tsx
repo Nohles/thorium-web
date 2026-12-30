@@ -2,7 +2,7 @@
 
 import { ThActionsKeys } from "@/preferences/models";
 
-import TocIcon from "./assets/icons/toc.svg";
+import TocIcon from "./assets/icons/list.svg";
 
 import { StatefulActionTriggerProps } from "../models/actions";
 import { ThActionsTriggerVariant } from "@/core/Components/Actions/ThActionsBar";

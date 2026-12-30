@@ -1,7 +1,5 @@
 "use client";
 
-import SpeedIcon from "./assets/icons/speed.svg";
-
 import { ThAudioActionKeys } from "@/preferences/models";
 import { StatefulActionIcon } from "../../../Actions/Triggers/StatefulActionIcon";
 import { StatefulActionTriggerProps } from "../../../Actions/models/actions";
@@ -42,8 +40,7 @@ export const StatefulAudioPlaybackRateTrigger = ({ ref }: StatefulActionTriggerP
       isDisabled={ isDisabled }
       className={ playbackStyles.button }
     >
-      <SpeedIcon aria-hidden="true" focusable="false" />
-      <span className={ playbackStyles.label } aria-hidden="true">{ playbackRate }×</span>
+      <span className={ playbackStyles.rate } aria-hidden="true">{ playbackRate }×</span>
     </StatefulActionIcon>
   );
 };

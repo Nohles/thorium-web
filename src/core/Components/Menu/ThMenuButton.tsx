@@ -1,6 +1,6 @@
 "use client";
 
-import MoreVertIcon from "./assets/icons/more_vert.svg";
+import MoreVertIcon from "./assets/icons/more_horiz.svg";
 
 import { ThActionButton, ThActionButtonProps } from "../Buttons/ThActionButton";
 

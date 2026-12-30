@@ -25,6 +25,19 @@
   padding-bottom: calc(var(--th-icon-size) * (2/3));
 }
 
+/* The current rate is the icon: the number says both what the button does and its value. */
+.rate {
+  display: grid;
+  place-items: center;
+  min-width: var(--th-icon-size);
+  height: var(--th-icon-size);
+  white-space: nowrap;
+  line-height: 1;
+  font-size: calc(var(--th-icon-size, 24px) * (13/24));
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+
 .label {
   position: absolute;
   bottom: calc(var(--th-icon-size) * (1/4));

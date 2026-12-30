@@ -1,6 +1,6 @@
 "use client";
 
-import TocIcon from "@/components/Actions/Toc/assets/icons/toc.svg";
+import TocIcon from "@/components/Actions/Toc/assets/icons/list.svg";
 
 import { ThAudioActionKeys } from "@/preferences/models";
 import { StatefulActionIcon } from "../../../Actions/Triggers/StatefulActionIcon";

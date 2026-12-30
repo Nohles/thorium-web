@@ -5,8 +5,8 @@ import { useCallback } from "react";
 import { ThLayoutOptions, ThSettingsKeys } from "@/preferences/models";
 import { SETTINGS_KEY_TO_PREFERENCE } from "../../Settings/helpers/settingsKeyMapping";
 
-import ScrollableIcon from "./assets/icons/contract.svg";
-import PaginatedIcon from "./assets/icons/docs.svg";
+import ScrollableIcon from "./assets/icons/continuous_strip.svg";
+import PaginatedIcon from "./assets/icons/two_pages.svg";
 
 import { StatefulRadioGroup } from "../../Settings/StatefulRadioGroup";
 
