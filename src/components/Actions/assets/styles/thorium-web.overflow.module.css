@@ -57,6 +57,10 @@
   fill: currentColor;
 }
 
+.menuItem > svg[fill="none"] {
+  fill: none;
+}
+
 .menuItemLabel {
   font-size: 0.875rem;
   font-weight: 550;

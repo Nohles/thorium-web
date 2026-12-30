@@ -293,27 +293,29 @@ export const defaultPreferences: ThPreferences<DefaultKeys> = createPreferences<
     displayIn: ["tooltip", "menuItem"]
   },
   actions: {
+    // Most important on the right, where the eye lands first. What moves into
+    // the More menu first is decided by `collapsePriority`, not by this order.
     reflowOrder: [
-      ThActionsKeys.settings,
-      ThActionsKeys.toc,
-      ThActionsKeys.dictionary,
       ThActionsKeys.search,
+      ThActionsKeys.dictionary,
+      ThActionsKeys.toc,
+      ThActionsKeys.settings,
       ThActionsKeys.fullscreen,
       ThActionsKeys.jumpToPosition
     ],
     fxlOrder: [
-      ThActionsKeys.settings,
-      ThActionsKeys.toc,
-      ThActionsKeys.dictionary,
       ThActionsKeys.search,
+      ThActionsKeys.dictionary,
+      ThActionsKeys.toc,
+      ThActionsKeys.settings,
       ThActionsKeys.fullscreen,
       ThActionsKeys.jumpToPosition
     ],
     webPubOrder: [
-      ThActionsKeys.settings,
-      ThActionsKeys.toc,
-      ThActionsKeys.dictionary,
       ThActionsKeys.search,
+      ThActionsKeys.dictionary,
+      ThActionsKeys.toc,
+      ThActionsKeys.settings,
       ThActionsKeys.fullscreen
     ],
     collapse: true,

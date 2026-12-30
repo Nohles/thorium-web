@@ -38,6 +38,14 @@
   height: calc(var(--th-icon-size, 24px) * 0.8);
 }
 
+/* Outline icons supplied by the host paint with their stroke only. */
+.icon svg[fill="none"],
+.dockerButton svg[fill="none"],
+.closeButton svg[fill="none"],
+.backButton svg[fill="none"] {
+  fill: none;
+}
+
 .icon[data-hovered],
 .dockerButton[data-hovered],
 .closeButton[data-hovered],
@@ -108,16 +116,6 @@
 }
 
 /* Utils to improve icons’ consistency */
-
-.iconCompSm {
-  padding: calc(var(--th-icon-size, 24px) * (1/3));
-}
-
-.iconCompSm svg {
-  width: calc(var(--th-icon-size, 24px) * (3/4));
-  height: calc(var(--th-icon-size, 24px) * (3/4));
-  stroke: var(--th-theme-text);
-}
 
 .iconCompLg {
   padding: calc(var(--th-icon-size, 24px) * (1/6));

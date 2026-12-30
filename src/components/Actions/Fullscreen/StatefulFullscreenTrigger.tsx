@@ -6,8 +6,6 @@ import { ThActionsKeys } from "@/preferences/models";
 import { StatefulActionTriggerProps } from "../models/actions";
 import { ThActionsTriggerVariant } from "@/core/Components/Actions/ThActionsBar";
 
-import readerSharedUI from "../../assets/styles/thorium-web.button.module.css";
-
 import FullscreenCorners from "./assets/icons/fullscreen.svg";
 import FullscreenExit from "./assets/icons/fullscreen_exit.svg";
 
@@ -62,7 +60,6 @@ export const StatefulFullscreenTrigger = ({ variant }: StatefulActionTriggerProp
           id={ ThActionsKeys.fullscreen }
         />
       : <StatefulActionIcon
-          className={ readerSharedUI.iconCompSm }
           visibility={ preferences.actionsKeys[ThActionsKeys.fullscreen].visibility }
           aria-label={ label }
           placement="bottom"
