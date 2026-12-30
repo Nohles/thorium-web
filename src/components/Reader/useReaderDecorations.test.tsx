@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { useReaderDecorations } from "./useReaderDecorations";
 import type { ReaderDecorationInput } from "./ReaderInteractions";
 
-test("tint edits preserve native ranges while activation inputs still refresh them", async () => {
+test("every decoration edit rebuilds native hit targets", async () => {
   const dom = new JSDOM("<div id='root'></div>");
   const globals = { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
@@ -40,7 +40,11 @@ test("tint edits preserve native ranges while activation inputs still refresh th
     await show(mark);
     expect(requests).toContain(add);
     await show({ ...mark, style: { tint: "red" } });
-    expect(requests).toEqual(["reader-decorations/update"]);
+    // Readium clears this group on every jump, even within a chapter, without
+    // telling us. A recolour must restore the targets, after any removal.
+    expect(requests.filter(request => request === "reader-decorations/update")).toHaveLength(1);
+    expect(requests.lastIndexOf(add)).toBeGreaterThan(requests.lastIndexOf("reader-decoration-activations/remove"));
+    expect(requests.lastIndexOf(add)).toBeGreaterThan(requests.lastIndexOf("reader-decoration-activations/clear"));
     await show({ ...mark, extras: { note: "new" } });
     expect(requests).toContain(add);
     const moved = { ...mark, extras: { note: "new" }, locator: { ...locator, href: "b.xhtml" } };
