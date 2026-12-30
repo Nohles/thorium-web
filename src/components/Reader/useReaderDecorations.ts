@@ -273,5 +273,7 @@ export function useReaderDecorations({
       clearInterval(interval);
       disconnect();
     };
+    // Rebuild on every edit, including style-only ones: Readium drops these
+    // ranges on each jump within a chapter, and the next edit restores them.
   }, [getNavigator, hasDecorations, nativeActivationEnabled, signature]);
 }

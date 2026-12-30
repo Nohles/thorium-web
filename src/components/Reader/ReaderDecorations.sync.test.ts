@@ -116,3 +116,119 @@ describe("decorationFrameStateKey", () => {
     expect(decorationFrameStateKey(null)).toBe("");
   });
 });
+
+const controlledFrame = () => {
+  const actions: string[] = [];
+  const replies: ((ok: boolean) => void)[] = [];
+  return {
+    actions,
+    replies,
+    msg: {
+      send(_key: string, data: { action: string }, ack: (ok: boolean) => void) {
+        actions.push(data.action);
+        replies.push(ack);
+      },
+    },
+  };
+};
+
+describe("decoration acknowledgement completion", () => {
+  const marks = [decoration("term", "current.xhtml")];
+
+  test("waits through synchronous dispatch and wakes on the last distinct reply before polling", async () => {
+    const first = frame(() => true);
+    const second = controlledFrame();
+    const third = controlledFrame();
+    const navigator = { _cframes: [first, second, third] };
+    const clear = spyOn(globalThis, "clearTimeout");
+    try {
+      let result: boolean | undefined;
+      const push = pushDecorationsToFrames(navigator, marks).then(ok => { result = ok; });
+      third.replies[0](true);
+      third.replies[0](true);
+      await Promise.resolve();
+      expect(result).toBeUndefined();
+      second.replies[0](true);
+      await Promise.resolve();
+      expect(result).toBe(true);
+      expect(clear).toHaveBeenCalledTimes(1);
+      await push;
+      expect(await pushDecorationsToFrames(navigator, marks)).toBe(true);
+      expect(first.requests).toHaveLength(1);
+      expect(second.actions).toEqual(["add"]);
+      expect(third.actions).toEqual(["add"]);
+    } finally {
+      clear.mockRestore();
+    }
+  });
+
+  test("a rejection cannot turn into success through a duplicate or late reply", async () => {
+    const target = controlledFrame();
+    const navigator = { _cframes: [target] };
+    const clock = spyOn(Date, "now").mockReturnValue(0);
+    try {
+      const push = pushDecorationsToFrames(navigator, marks);
+      target.replies[0](false);
+      target.replies[0](true);
+      clock.mockReturnValue(2101);
+      expect(await push).toBe(false);
+      target.replies[0](true);
+      const retry = pushDecorationsToFrames(navigator, marks);
+      expect(target.actions).toEqual(["add", "clear", "add"]);
+      target.replies[2](true);
+      target.replies[1](true);
+      expect(await retry).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test("a lost reply arriving after timeout cannot cancel recovery or affect a replacement channel", async () => {
+    const original = controlledFrame();
+    const pool = new Map([["current.xhtml", original]]);
+    const navigator = { pool: { pool } };
+    expect(await pushWithTimeout(navigator, marks)).toBe(false);
+    original.replies[0](true);
+
+    const recovery = pushDecorationsToFrames(navigator, marks);
+    expect(original.actions).toEqual(["add", "clear", "add"]);
+    const replacement = controlledFrame();
+    pool.set("current.xhtml", replacement);
+    const fresh = pushDecorationsToFrames(navigator, marks);
+    expect(replacement.actions).toEqual(["add"]);
+    replacement.replies[0](true);
+    expect(await fresh).toBe(true);
+    original.replies[1](true);
+    original.replies[2](true);
+    expect(await recovery).toBe(true);
+    expect(await pushDecorationsToFrames(navigator, marks)).toBe(true);
+    expect(replacement.actions).toEqual(["add"]);
+  });
+
+  test("a throwing channel leaves healthy frames synced and can recover", async () => {
+    const broken = frame(() => { throw new Error("channel closed"); });
+    const healthy = frame(() => true);
+    const navigator = { _cframes: [broken, healthy] };
+    expect(await pushWithTimeout(navigator, marks)).toBe(false);
+    const recovered = frame(() => true);
+    broken.msg.send = recovered.msg.send;
+    expect(await pushDecorationsToFrames(navigator, marks)).toBe(true);
+    expect(recovered.requests.map(request => request.action)).toEqual(["clear", "add"]);
+    expect(healthy.requests).toHaveLength(1);
+  });
+
+  test("cleanup and re-add supersede earlier pushes even when replies arrive in reverse", async () => {
+    const target = controlledFrame();
+    const navigator = { _cframes: [target] };
+    const options = { group: "activation", activationOnly: true };
+    const initial = pushDecorationsToFrames(navigator, marks, options);
+    const cleanup = pushDecorationsToFrames(navigator, [], options);
+    const replacement = [decoration("replacement", "current.xhtml")];
+    const latest = pushDecorationsToFrames(navigator, replacement, options);
+    expect(target.actions).toEqual(["add", "clear", "clear", "add"]);
+    for (const reply of target.replies.toReversed()) reply(true);
+    await Promise.all([initial, cleanup, latest]);
+    expect(await pushDecorationsToFrames(navigator, replacement, options)).toBe(true);
+    expect(target.actions).toHaveLength(4);
+  });
+});
