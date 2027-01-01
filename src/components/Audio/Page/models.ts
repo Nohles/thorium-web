@@ -43,6 +43,13 @@ export type ReaderAudioPanel = {
  * with the application's own additions.
  */
 export type ReaderAudioPage = {
+  /** Render recovery beside the transport. A replacement stream keeps the original track locator. */
+  renderPlaybackError?: (failure: {
+    error: unknown;
+    href: string;
+    usingAlternate: boolean;
+    retry: (alternate?: { href: string; type: string }) => void;
+  }) => ReactNode;
   /** Line under the title. Defaults to the publication's authors and narrators. */
   byline?: string;
   /** Drawn in place of missing artwork. */

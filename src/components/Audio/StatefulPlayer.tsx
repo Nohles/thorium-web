@@ -24,6 +24,8 @@ import { StatefulAudioMetadata } from "./StatefulAudioMetadata";
 import { StatefulAudioPlaybackControls } from "./controls/StatefulAudioPlaybackControls";
 import { StatefulAudioMediaActions } from "./actions/StatefulAudioMediaActions";
 import { StatefulAudioProgressBar } from "./controls/StatefulAudioProgressBar";
+import { useReaderNavigation } from "../Reader/ReaderNavigationContext";
+import { withAudioAlternate } from "./withAudioAlternate";
 import { AudioPage } from "./Page/AudioPage";
 import type { AudioPagePalette } from "./Page/audioPalette";
 
@@ -86,6 +88,19 @@ export const StatefulPlayer = ({
   containerRefSetter,
   page
 }: StatefulPlayerProps) => {
+  // Readium chooses its sources when constructing the navigator. Only recreate
+  // it on an explicit retry, keeping any earlier replacements for other tracks.
+  const [attempt, setAttempt] = useState(() => ({
+    id: 0, publication, locator: null as Locator | null, replaced: new Set<string>(),
+  }));
+  const retry = useCallback((locator: Locator, alternate?: { href: string; type: string }) => {
+    setAttempt(previous => ({
+      id: previous.id + 1,
+      locator,
+      publication: alternate ? withAudioAlternate(previous.publication, locator.href, alternate) : previous.publication,
+      replaced: alternate ? new Set(previous.replaced).add(locator.href) : previous.replaced,
+    }));
+  }, []);
   const readerPlugins = useMemo(
     () => plugins && plugins.length > 0 ? plugins : [createAudioDefaultPlugin()],
     [plugins],
@@ -93,12 +108,34 @@ export const StatefulPlayer = ({
 
   return (
     <ThPluginProvider plugins={readerPlugins}>
-      <StatefulPlayerInner publication={ publication } localDataKey={ localDataKey } positionStorage={ positionStorage } coverUrl={ coverUrl } containerRefSetter={ containerRefSetter } page={ page } />
+      <StatefulPlayerInner
+        key={ attempt.id }
+        retry={ retry }
+        resume={ attempt.locator }
+        replaced={ attempt.replaced }
+        publication={ attempt.id ? attempt.publication : publication }
+        localDataKey={ localDataKey }
+        positionStorage={ positionStorage }
+        coverUrl={ coverUrl }
+        containerRefSetter={ containerRefSetter }
+        page={ page }
+      />
     </ThPluginProvider>
   );
 };
 
-const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, coverUrl, containerRefSetter, page }: Omit<StatefulPlayerProps, "plugins">) => {
+type PlayerAttemptProps = Omit<StatefulPlayerProps, "plugins"> & {
+  resume: Locator | null;
+  replaced: Set<string>;
+  retry: (locator: Locator, alternate?: { href: string; type: string }) => void;
+};
+
+const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, coverUrl, containerRefSetter, page, resume, replaced, retry }: PlayerAttemptProps) => {
+  const { audioPage } = useReaderNavigation();
+  const [failure, setFailure] = useState<{ error: unknown; locator: Locator } | null>(null);
+  const retryTrack = useCallback((alternate?: { href: string; type: string }) => {
+    if (failure) retry(failure.locator, alternate);
+  }, [failure, retry]);
   const { preferences } = useAudioPreferences();
   const { t } = useI18n();
   const profile = useAppSelector(state => state.reader.profile);
@@ -220,6 +257,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
       }));
     },
     trackLoaded: () => {
+      setFailure(null);
       dispatch(setTrackReady(true));
       dispatch(setStalled(false));
       dispatch(setStatus(isPlaying() ? "playing" : "paused"));
@@ -235,6 +273,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
     },
     metadataLoaded: () => {},
     play: () => {
+      setFailure(null);
       if (cache.current.sleepTimerOnTrackEnd) {
         submitPreferences({ autoPlay: cache.current.settings.autoPlay });
         dispatch(setSleepTimerOnTrackEnd(false));
@@ -258,7 +297,12 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
       dispatch(setSeekableRanges(ranges));
     },
     error: (error, locator) => {
-      console.error("[AudioNavigator] playback error", error, locator);
+      if (error?.name === "AbortError" || error?.code === 1) return;
+      if (!audioPage?.renderPlaybackError) console.error("[AudioNavigator] playback error", error, locator);
+      // A rejected play() often follows a more informative media error.
+      setFailure(previous => previous?.locator.href === locator.href && error?.name === "NotSupportedError"
+        ? previous : { error, locator });
+      dispatch(setStalled(false));
       dispatch(setStatus("paused"));
     },
     remotePlaybackStateChanged: (state) => {
@@ -284,7 +328,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
       }
     },
     contextMenu: (_data: ContextMenuEvent) => {}
-  }), [setLocalData, canGoBackward, canGoForward, isTrackStart, isTrackEnd, isPlaying, dispatch, cache, submitPreferences, getNavigatorTimeline, handleTimelineNavigation, clearCurrentTocEntry, clearAdjacentItems, handleSleepTimerEndOfFragment, handleContinuousPlay, profile, getFocusedDockableKey]);
+  }), [audioPage?.renderPlaybackError, setLocalData, canGoBackward, canGoForward, isTrackStart, isTrackEnd, isPlaying, dispatch, cache, submitPreferences, getNavigatorTimeline, handleTimelineNavigation, clearCurrentTocEntry, clearAdjacentItems, handleSleepTimerEndOfFragment, handleContinuousPlay, profile, getFocusedDockableKey]);
 
   // getLocalData() returns a plain JSON.parse()'d object on cold load (not yet a real
   // Locator instance) — the navigator calls Timeline.locate() on this at startup, which
@@ -296,7 +340,7 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
 
   const { navigatorReady } = useAudioPlayerInit({
     publication,
-    initialPosition,
+    initialPosition: resume ?? initialPosition,
     listeners,
     preferences,
     cache,
@@ -397,6 +441,12 @@ const StatefulPlayerInner = ({ publication, localDataKey, positionStorage, cover
           <AudioPage
             publication={ publication }
             coverUrl={ coverUrl }
+            playbackError={ failure && audioPage?.renderPlaybackError?.({
+              error: failure.error,
+              href: failure.locator.href,
+              usingAlternate: replaced.has(failure.locator.href),
+              retry: retryTrack,
+            }) }
             palette={ page.palette }
             hasGlow={ page.hasGlow }
             containerRef={ containerRefSetter }

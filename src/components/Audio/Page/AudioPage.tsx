@@ -150,13 +150,14 @@ export interface AudioPageProps {
   /** The selected theme shows the cover as a glow behind the page. */
   hasGlow: boolean;
   containerRef?: Ref<HTMLDivElement>;
+  playbackError?: React.ReactNode;
 }
 
 /**
  * The audiobook page: the cover and controls in one calm column, with
  * chapters and the app's own lists opening beside it, on the same background.
  */
-export const AudioPage = ({ publication, coverUrl, palette, hasGlow, containerRef }: AudioPageProps) => {
+export const AudioPage = ({ publication, coverUrl, palette, hasGlow, containerRef, playbackError }: AudioPageProps) => {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const isCompact = useIsCompact(rootRef);
@@ -258,11 +259,12 @@ export const AudioPage = ({ publication, coverUrl, palette, hasGlow, containerRe
           { fillsPage ? (
             <>
               { list }
+              { playbackError }
               <MiniPlayer coverUrl={ coverUrl } title={ title } onShowPlayer={ close } />
             </>
           ) : (
             <div className={ styles.stage }>
-              <article className={ styles.player }>
+              <article className={ styles.player } data-error={ playbackError ? "" : undefined }>
                 <div className={ styles.coverBox }><Cover coverUrl={ coverUrl } title={ title } /></div>
                 <div className={ styles.title } data-move="title">
                   <h1>{ title }</h1>
@@ -271,6 +273,7 @@ export const AudioPage = ({ publication, coverUrl, palette, hasGlow, containerRe
                 <div className={ styles.bar } data-move="bar">
                   <ChapterLine isOpen={ panelId === CHAPTERS } onPress={ toggleChapters } />
                   <AudioPageProgress />
+                  { playbackError }
                 </div>
                 <div className={ styles.controls } data-move="controls"><AudioPageControls /></div>
                 <div className={ styles.toolsBox } data-move="tools"><AudioTools /></div>

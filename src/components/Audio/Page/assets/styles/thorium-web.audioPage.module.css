@@ -186,6 +186,13 @@
   padding: 0 40px 26px;
 }
 
+/* Leave room for recovery actions without clipping controls on short screens. */
+.player[data-error] {
+  --cover-h: min(38cqh, max(0px, 100cqh - 480px));
+  overflow-y: auto;
+  justify-content: safe center;
+}
+
 .coverBox {
   flex: none;
   max-width: 100%;
